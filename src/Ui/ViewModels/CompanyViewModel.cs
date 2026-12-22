@@ -26,6 +26,7 @@ public sealed record BacktestRow(BacktestResult Result)
     public string First => Format.Percent(Result.AnnualFirstHalf);
     public string Second => Format.Percent(Result.AnnualSecondHalf);
     public string Invested => $"{Result.TimeInvested * 100:0} %";
+    public string Halves => $"1a meitat {First}, 2a meitat {Second}. Pitjor caiguda {Drawdown}";
     public int Trades => Result.Trades;
 }
 

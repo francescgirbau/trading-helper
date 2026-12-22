@@ -1,0 +1,249 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+             x:Class="TradingHelper.App.Views.MobileView" x:DataType="vm:MainViewModel" Background="White">
+  <UserControl.Styles>
+    <Style Selector="Button"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="ListBox"><Setter Property="AutoScrollToSelectedItem" Value="False"/></Style>
+    <Style Selector="TabItem"><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
+    <Style Selector="TextBox"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="Border.card"><Setter Property="Background" Value="{StaticResource Panel}"/><Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,10"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+  </UserControl.Styles>
+
+  <TabControl SelectedIndex="{Binding SelectedTab}" TabStripPlacement="Bottom" Padding="0">
+    <TabControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></TabControl.ItemsPanel>
+
+    <TabItem Header="Idees">
+      <Panel DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel">
+        <ScrollViewer>
+          <StackPanel Margin="16,14" Spacing="10">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Actualitza" Command="{Binding RefreshCommand}"/>
+              <TextBlock Classes="h1" VerticalAlignment="Center" Text="Idees"/>
+            </DockPanel>
+            <Expander Header="Afegeix idees del Discord" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="8">
+                <TextBox Name="MobilePaste" Text="{Binding Pasted}" AcceptsReturn="True" TextWrapping="Wrap" Height="120" VerticalContentAlignment="Top" PlaceholderText="Enganxa aquí el missatge, per exemple: Compro $NVDA"/>
+                <TextBlock Classes="muted" Text="Data, si el missatge no la porta"/>
+                <CalendarDatePicker SelectedDate="{Binding DefaultDate}" CustomDateFormatString="dd/MM/yyyy" SelectedDateFormat="Custom" HorizontalAlignment="Stretch"/>
+                <TextBlock Classes="muted" Text="Qui l'ha escrit, si no hi surt"/>
+                <TextBox Text="{Binding DefaultAuthor}"/>
+                <Button Classes="accent" Content="Troba les accions" Command="{Binding SearchCommand}"/>
+                <ItemsControl ItemsSource="{Binding Found}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FoundIdeaViewModel">
+                      <Border Classes="card">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                          <CheckBox IsChecked="{Binding Selected}" Content="{Binding Symbol}" FontWeight="SemiBold" MinHeight="44"/>
+                          <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Text="{Binding Detail}"/>
+                          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding Text}"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="accent" Content="Desa les marcades" Command="{Binding SaveCommand}" IsVisible="{Binding HasFound}"/>
+              </StackPanel>
+            </Expander>
+            <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" Text="Encara no hi ha cap idea. Afegeix-ne una i et diré si hauria guanyat més que comprar l'índex."/>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Background="Transparent" Padding="0">
+              <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="Transparent"/></Style></ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:IdeaRow">
+                  <Border Classes="card">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                      <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding Symbol}"/>
+                      <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding PlanText}"/>
+                      <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Text="{Binding Subtitle}"/>
+                      <TextBlock Grid.Row="2" Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding ResultText}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="h2" Text="A qui val la pena escoltar"/>
+            <TextBlock Classes="muted" FontSize="13" Text="L'avantatge és el que hauries guanyat de més que amb l'índex. Amb poques idees, encertar pot ser només sort."/>
+            <ItemsControl ItemsSource="{Binding Authors}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AuthorRow">
+                  <Border Classes="card">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Author}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Median}"/>
+                      <TextBlock Grid.Row="1" Classes="muted" FontSize="13" Text="{Binding Beat, StringFormat='Superen l\'índex: {0}'}"/>
+                      <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" FontSize="13" Text="{Binding Reliability}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Expander Header="Sincronització" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" Text="Enganxa-hi el mateix codi al PC i al mòbil per tenir-hi les mateixes idees. No el comparteixis amb ningú: qui el té pot veure i canviar les teves idees."/>
+                <TextBox Text="{Binding SyncCode}" PlaceholderText="TH1.…" IsReadOnly="{Binding IsSynced}"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button Classes="accent" Content="Connecta" Command="{Binding ConnectCommand}" IsVisible="{Binding !IsSynced}"/>
+                  <Button Content="Desconnecta" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsSynced}"/>
+                </WrapPanel>
+              </StackPanel>
+            </Expander>
+            <TextBlock Classes="muted" Text="{Binding SyncStatus}" IsVisible="{Binding SyncStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Name="VersionText" Classes="muted" FontSize="12"/>
+            <TextBlock Classes="muted" FontSize="12" Text="Eina per aprendre i contrastar idees. No és assessorament financer. Dades de Yahoo Finance, que poden tenir retards o errors."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ContentControl Content="{Binding Detail}" Background="White" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:IdeaDetailViewModel">
+              <Border Background="White">
+                <ScrollViewer>
+                  <StackPanel Margin="16,14" Spacing="10">
+                    <Button Content="‹ Totes les idees" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.CloseDetailCommand}"/>
+                    <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding Title}"/>
+                    <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
+                    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanText}"/>
+                    <TextBlock Classes="muted" Text="{Binding EmaText}"/>
+                    <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto">
+                      <TextBlock Text="Entrada"/><TextBox Grid.Row="1" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Grid.Column="2" Text="Stop"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Grid.Column="4" Text="Objectiu"/><TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Target}" TextInputOptions.ContentType="Number"/>
+                    </Grid>
+                    <StackPanel><TextBlock Text="Qui"/><TextBox Text="{Binding Author}"/></StackPanel>
+                    <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                      <Button Classes="accent" Content="Desa el pla" Command="{Binding SaveCommand}"/>
+                      <Button Content="Entrada a 10 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
+                      <Button Content="Entrada a 21 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
+                      <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+                    </WrapPanel>
+                    <TextBlock Classes="h2" Margin="0,8,0,0" Text="Gràfica"/>
+                    <Image Source="{Binding Chart}" Stretch="Uniform" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                      <Button Content="Tria una imatge" Click="OnPickChart"/>
+                      <Button Content="Enganxa la gràfica" Click="OnPasteChart"/>
+                    </WrapPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,16,0,0">
+                      <Button Content="Analitza l'empresa" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.OpenCommand}"/>
+                      <Button Content="Esborra la idea" Foreground="#B3261E" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.DeleteCommand}"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </Panel>
+    </TabItem>
+
+    <TabItem Header="Empresa">
+      <ScrollViewer Name="CompanyScroll" DataContext="{Binding Company}" x:DataType="vm:CompanyViewModel">
+        <StackPanel Margin="16,14" Spacing="10">
+          <Grid ColumnDefinitions="*,8,Auto">
+            <TextBox Text="{Binding Symbol}" PlaceholderText="Símbol, com AAPL">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AnalyzeCommand}"/></TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="2" Classes="accent" Content="Analitza" Command="{Binding AnalyzeCommand}"/>
+          </Grid>
+          <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+          <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <StackPanel Spacing="10" IsVisible="{Binding HasResult}">
+            <TextBlock Classes="h1" TextWrapping="Wrap" Text="{Binding Title}"/>
+            <TextBlock TextWrapping="Wrap" Text="{Binding Summary}"/>
+            <ContentControl Content="{Binding Investing}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:InvestingViewModel">
+                  <Border Classes="card">
+                    <StackPanel Spacing="8">
+                      <TextBlock Classes="h2" Text="InvestingPro"/>
+                      <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                        <TextBlock Text="{Binding FairValueLabel}"/><TextBox Grid.Row="1" Text="{Binding FairValue}" TextInputOptions.ContentType="Number"/>
+                        <TextBlock Grid.Column="2" Text="Salut financera"/><TextBox Grid.Row="1" Grid.Column="2" MaxLength="40" Text="{Binding Health}"/>
+                      </Grid>
+                      <Button Classes="accent" Content="Desa" Command="{Binding SaveCommand}"/>
+                      <TextBlock TextWrapping="Wrap" Text="{Binding Comparison}" IsVisible="{Binding Comparison, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <ItemsControl ItemsSource="{Binding Checks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CheckRow">
+                  <StackPanel Margin="0,6" Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}"/>
+                      <Border Grid.Column="1" Background="{Binding Background}" CornerRadius="4" Padding="8,2">
+                        <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock FontSize="13" Text="{Binding Icon}"/><TextBlock FontSize="13" Text="{Binding Label}"/></StackPanel>
+                      </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Value}"/>
+                    <TextBlock Classes="muted" FontSize="13" Text="{Binding Why}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="h2" TextWrapping="Wrap" Text="100 € invertits al principi, amb dividends"/>
+            <v:LineChart Height="260" Series="{Binding PriceChart}"/>
+            <TextBlock Classes="h2" TextWrapping="Wrap" Text="Prova amb dades històriques"/>
+            <TextBlock Classes="muted" Text="{Binding BacktestNote}"/>
+            <v:LineChart Height="260" Series="{Binding BacktestChart}"/>
+            <TextBlock Classes="muted" Text="Toca una estratègia per veure-la al gràfic. Inclou un cost del 0,1 % per operació; no inclou impostos."/>
+            <ListBox ItemsSource="{Binding Backtests}" SelectedItem="{Binding SelectedBacktest}" Background="Transparent" Padding="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:BacktestRow">
+                  <StackPanel Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Name}"/><TextBlock Grid.Column="1" Text="{Binding Annual, StringFormat='{}{0} l\'any'}"/>
+                    </Grid>
+                    <TextBlock TextWrapping="Wrap" FontSize="13" Text="{Binding Halves}"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" Text="{Binding Explanation}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+
+    <TabItem Header="Descobrir">
+      <Grid DataContext="{Binding Discover}" x:DataType="vm:DiscoverViewModel" RowDefinitions="Auto,*" Margin="16,14,16,0">
+        <StackPanel Spacing="10" Margin="0,0,0,10">
+          <ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{Binding Sectors}" SelectedItem="{Binding Sector}"/>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="accent" Content="Busca" Command="{Binding ScanCommand}"/>
+            <Button Content="Atura" Command="{Binding ScanCancelCommand}"/>
+            <CheckBox Content="Només tendència alcista" MinHeight="44" IsChecked="{Binding OnlyUptrend}"/>
+          </WrapPanel>
+          <DockPanel>
+            <NumericUpDown DockPanel.Dock="Right" Width="130" Minimum="0" Maximum="9" FormatString="0" Value="{Binding MaximumBad}"/>
+            <TextBlock VerticalAlignment="Center" Text="Falla com a màxim"/>
+          </DockPanel>
+          <ProgressBar Value="{Binding Progress}" IsVisible="{Binding ScanCommand.IsRunning}"/>
+          <TextBlock Classes="muted" Text="{Binding Message}"/>
+        </StackPanel>
+        <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" Background="Transparent" Padding="0">
+          <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/></Style></ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScreenRow">
+              <Border Classes="card" Tapped="OnScreenTapped">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Header}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Score}"/>
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="13" TextWrapping="Wrap" Text="{Binding Figures}"/>
+                  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="13" Classes="muted" Text="{Binding Failed, StringFormat='Falla en: {0}'}" IsVisible="{Binding Failed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </TabItem>
+  </TabControl>
+</UserControl>

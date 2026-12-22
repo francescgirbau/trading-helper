@@ -21,7 +21,7 @@ public sealed class LineChart : Control
     private static readonly IBrush[] Colors = [Brush.Parse("#257DE0"), Brush.Parse("#F47230")];
     private static readonly IBrush Ink = Brush.Parse("#191919"), Muted = Brush.Parse("#5F6368");
     private static readonly IPen Grid = new Pen(Brush.Parse("#E3E5E8")), Cross = new Pen(Brush.Parse("#9AA0A6"));
-    private const double Left = 48, Right = 12, Top = 34, Bottom = 26;
+    private const double Left = 48, Right = 12, Bottom = 26;
     private double? _mouseX;
 
     static LineChart() => AffectsRender<LineChart>(SeriesProperty);
@@ -35,7 +35,10 @@ public sealed class LineChart : Control
     {
         g.FillRectangle(Brushes.White, new Rect(Bounds.Size)); // també fa que tot el gràfic rebi el ratolí
         var series = Series?.Where(s => s.Points.Count > 1).ToList();
-        double w = Bounds.Width - Left - Right, h = Bounds.Height - Top - Bottom;
+        // En pantalles estretes la llegenda va en una columna, una sèrie per línia.
+        var stacked = Bounds.Width < 520;
+        var top = stacked ? 14 + 20.0 * ((series?.Count ?? 0) + 1) : 34;
+        double w = Bounds.Width - Left - Right, h = Bounds.Height - top - Bottom;
         if (series is null or [] || w < 50 || h < 50) return;
 
         int x0 = series.Min(s => s.Points[0].Date.DayNumber), x1 = series.Max(s => s.Points[^1].Date.DayNumber);
@@ -44,7 +47,7 @@ public sealed class LineChart : Control
         min = Math.Floor(min / step) * step;
         max = Math.Max(Math.Ceiling(max / step) * step, min + step);
         double X(int day) => Left + (double)(day - x0) / (x1 - x0) * w;
-        double Y(double v) => Top + (max - v) / (max - min) * h;
+        double Y(double v) => top + (max - v) / (max - min) * h;
 
         for (var v = min; v <= max + step / 2; v += step)
         {
@@ -54,11 +57,14 @@ public sealed class LineChart : Control
         }
         var firstYear = DateOnly.FromDayNumber(x0).Year + 1;
         var lastYear = DateOnly.FromDayNumber(x1).Year;
+        double lastLabel = 0;
         for (var year = firstYear; year <= lastYear; year++)
         {
             var t = Text(year.ToString(CultureInfo.InvariantCulture), Muted);
             var x = X(new DateOnly(year, 1, 1).DayNumber) - t.Width / 2;
-            if (x > Left && x + t.Width < Bounds.Width) g.DrawText(t, new Point(x, Top + h + 6));
+            if (x <= Left || x + t.Width >= Bounds.Width || x < lastLabel + 8) continue;
+            g.DrawText(t, new Point(x, top + h + 6));
+            lastLabel = x + t.Width;
         }
 
         foreach (var s in series.OrderByDescending(s => s.Slot))
@@ -74,20 +80,20 @@ public sealed class LineChart : Control
         }
 
         int? day = _mouseX is { } mx && mx >= Left && mx <= Left + w ? x0 + (int)Math.Round((mx - Left) / w * (x1 - x0)) : null;
-        if (day is { } dd) g.DrawLine(Cross, new Point(X(dd), Top), new Point(X(dd), Top + h));
+        if (day is { } dd) g.DrawLine(Cross, new Point(X(dd), top), new Point(X(dd), top + h));
 
         // La llegenda ensenya l'últim valor o, amb el ratolí a sobre, el del dia assenyalat.
-        double left = Left;
+        double left = Left, line = 15;
         foreach (var s in series)
         {
             var point = day is { } d ? s.Points.LastOrDefault(p => p.Date.DayNumber <= d, s.Points[0]) : s.Points[^1];
             if (day is not null) g.DrawEllipse(Colors[s.Slot], new Pen(Brushes.White, 2), new Point(X(point.Date.DayNumber), Y(point.Value)), 5, 5);
-            g.FillRectangle(Colors[s.Slot], new Rect(left, 14, 16, 3));
+            g.FillRectangle(Colors[s.Slot], new Rect(left, line - 1, 16, 3));
             var t = Text($"{s.Name}: {point.Value.ToString("N0", Format.Catalan)}", Ink);
-            g.DrawText(t, new Point(left + 22, 15 - t.Height / 2));
-            left += t.Width + 44;
+            g.DrawText(t, new Point(left + 22, line - t.Height / 2));
+            if (stacked) line += 20; else left += t.Width + 44;
         }
-        if (day is { } shown) g.DrawText(Text(Format.Date(DateOnly.FromDayNumber(shown)), Muted), new Point(left, 7));
+        if (day is { } shown) g.DrawText(Text(Format.Date(DateOnly.FromDayNumber(shown)), Muted), new Point(left, line - 8));
     }
 
     private static FormattedText Text(string s, IBrush brush) =>

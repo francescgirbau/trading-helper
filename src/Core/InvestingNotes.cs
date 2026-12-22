@@ -3,15 +3,16 @@ using System.Text.Json;
 namespace TradingHelper.Core;
 
 /// <summary>El que l'usuari ha llegit a InvestingPro i ha apuntat a mà. El programa no llegeix res del seu web.</summary>
-public sealed record InvestingNote(double? FairValue, string Health, DateOnly Date)
+public sealed record InvestingNote(double? FairValue, string Health, DateOnly Date, long Updated = 0)
 {
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => FairValue is null && Health.Length == 0;
+
     /// <summary>Quant hauria de pujar (o baixar, si és negatiu) el preu per arribar al Fair Value.</summary>
     public double? Upside(double price) => FairValue is { } f ? f / price - 1 : null;
 }
 
 public sealed class InvestingNotes
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     private readonly string _path;
     private readonly Dictionary<string, InvestingNote> _notes;
 
@@ -21,14 +22,18 @@ public sealed class InvestingNotes
         _notes = Load();
     }
 
-    public InvestingNote? Find(string symbol) => _notes.GetValueOrDefault(symbol);
+    public InvestingNote? Find(string symbol) => _notes.GetValueOrDefault(symbol) is { IsEmpty: false } note ? note : null;
 
-    public void Set(string symbol, InvestingNote note)
+    /// <summary>Totes, també les buidades: cal recordar-les perquè un altre dispositiu no torni a portar el valor antic.</summary>
+    internal IReadOnlyDictionary<string, InvestingNote> All => _notes;
+
+    public void Set(string symbol, InvestingNote note) => Put(symbol, note with { Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+
+    internal void Put(string symbol, InvestingNote note)
     {
-        if (note.FairValue is null && note.Health.Length == 0) _notes.Remove(symbol);
-        else _notes[symbol] = note;
+        _notes[symbol] = note;
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(_notes, Options));
+        File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(_notes, StoreJson.Default.DictionaryStringInvestingNote));
         File.Move(_path + ".tmp", _path, overwrite: true);
     }
 
@@ -43,7 +48,7 @@ public sealed class InvestingNotes
     private Dictionary<string, InvestingNote> Load()
     {
         if (!File.Exists(_path)) return [];
-        try { return JsonSerializer.Deserialize<Dictionary<string, InvestingNote>>(File.ReadAllText(_path)) ?? []; }
+        try { return JsonSerializer.Deserialize(File.ReadAllText(_path), StoreJson.Default.DictionaryStringInvestingNote) ?? []; }
         catch (JsonException)
         {
             File.Copy(_path, _path + ".malmes", overwrite: true);

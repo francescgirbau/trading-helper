@@ -4,21 +4,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>TradingHelper.App</RootNamespace>
+    <RootNamespace>TradingHelper.Desktop</RootNamespace>
     <AssemblyName>TradingHelper</AssemblyName>
-    <Version>0.3.1</Version>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.1" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Tests" />
-    <ProjectReference Include="../Core/Core.csproj" />
+    <ProjectReference Include="../Ui/Ui.csproj" />
   </ItemGroup>
 </Project>

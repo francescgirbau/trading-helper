@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TradingHelper.App.ViewModels;
 using TradingHelper.App.Views;
 using TradingHelper.Core;
@@ -48,7 +50,7 @@ public class UiTests
         await session.Dispatch(async () =>
         {
             var file = Path.Combine(Directory.CreateTempSubdirectory().FullName, "idees.json");
-            var main = new MainViewModel(new FakeData(), new IdeaStore(file), new InvestingNotes(Path.Combine(Path.GetDirectoryName(file)!, "investing.json")));
+            var main = CreateMain(Path.GetDirectoryName(file)!);
             var window = new MainWindow { DataContext = main };
             window.Show();
             Assert.Matches(@"^Trading Helper \d+\.\d+\.\d+$", window.Title);
@@ -135,11 +137,69 @@ public class UiTests
         }, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Mobile_flow_on_a_narrow_screen()
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory().FullName;
+            var main = CreateMain(folder);
+            var view = new MobileView { DataContext = main };
+            var window = new Window { Width = 360, Height = 740, Content = view };
+            window.Show();
+            Expander(view).IsExpanded = true;
+            main.Ideas.Pasted = "Marc — 05/06/2026 15:41\nCompro $NVDA\nPau — 24/08/2026 15:41\n$AVGO acercamiento a la EMAS, entrada con STOP ajustado";
+            main.Ideas.SearchCommand.Execute(null);
+            Shot("m1-afegir");
+            await main.Ideas.SaveCommand.ExecuteAsync(null);
+            Expander(view).IsExpanded = false;
+            Shot("m2-idees");
+            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "AVGO");
+            main.Ideas.Detail!.UseEmaCommand.Execute("21");
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Shot("m3-detall");
+            // El botó «enrere» del telèfon tanca el detall sense sortir del programa.
+            var back = new RoutedEventArgs(TopLevel.BackRequestedEvent);
+            window.RaiseEvent(back);
+            Assert.True(back.Handled);
+            Assert.Null(main.Ideas.Detail);
+
+            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
+            main.Ideas.OpenCommand.Execute(null);
+            Shot("m4-empresa");
+            Assert.Equal(0, view.FindControl<ScrollViewer>("CompanyScroll")!.Offset.Y);
+            var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > 1500);
+            Assert.True(scroll.Extent.Width <= 360);
+            scroll.Offset = new Vector(0, scroll.Extent.Height * 0.55);
+            Shot("m5-grafics");
+            main.SelectedTab = 2;
+            await main.Discover.ScanCommand.ExecuteAsync(null);
+            Shot("m6-descobrir");
+
+            void Shot(string name)
+            {
+                Dispatcher.UIThread.RunJobs();
+                var frame = window.CaptureRenderedFrame()!;
+                if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
+            }
+        }, CancellationToken.None);
+
+        static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
+    }
+
     [Theory, InlineData("351,5", 351.5), InlineData("351.5", 351.5), InlineData("1.234,50", 1234.5), InlineData("1,234.50", 1234.5), InlineData("$78", 78)]
     public void Prices_are_read_with_comma_or_dot(string text, double expected)
     {
         Assert.True(IdeaDetailViewModel.TryRead(text, out var v));
         Assert.Equal(expected, v);
+    }
+
+    private static MainViewModel CreateMain(string folder)
+    {
+        var store = new IdeaStore(Path.Combine(folder, "idees.json"));
+        var notes = new InvestingNotes(Path.Combine(folder, "investing.json"));
+        return new(new FakeData(), store, notes, new SyncClient(new HttpClient(), store, notes, Path.Combine(folder, "codi.txt")));
     }
 
     public static class TestApp

@@ -307,7 +307,7 @@ public class InvestingTests
         var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "investing.json");
         var note = new InvestingNote(440, "Bona", new(2026, 12, 22));
         new InvestingNotes(path).Set("AVGO", note);
-        Assert.Equal(note, new InvestingNotes(path).Find("AVGO"));
+        Assert.Equal(note, new InvestingNotes(path).Find("AVGO")! with { Updated = 0 });
         Assert.Equal(0.1, note.Upside(400)!.Value, 12);
         new InvestingNotes(path).Set("AVGO", new(null, "", new(2026, 12, 23)));
         Assert.Null(new InvestingNotes(path).Find("AVGO"));

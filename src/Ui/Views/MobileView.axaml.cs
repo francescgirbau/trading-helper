@@ -1,0 +1,56 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using TradingHelper.App.ViewModels;
+
+namespace TradingHelper.App.Views;
+
+/// <summary>Les mateixes dades que a Windows, en llistes d'una columna per a pantalles estretes.</summary>
+public partial class MobileView : UserControl
+{
+    private TopLevel? _top;
+
+    public MobileView()
+    {
+        AvaloniaXamlLoader.Load(this);
+        this.FindControl<TextBlock>("VersionText")!.Text = $"Versió {typeof(MobileView).Assembly.GetName().Version?.ToString(3)}";
+    }
+
+    private MainViewModel? Main => DataContext as MainViewModel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _top = TopLevel.GetTopLevel(this);
+        if (_top is not null) _top.BackRequested += OnBack;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_top is not null) _top.BackRequested -= OnBack;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>El botó «enrere» tanca el detall o torna a Idees abans de sortir del programa.</summary>
+    private void OnBack(object? sender, RoutedEventArgs e)
+    {
+        if (Main is not { } main) return;
+        if (main.SelectedTab == 0 && main.Ideas.Detail is not null) main.Ideas.CloseDetailCommand.Execute(null);
+        else if (main.SelectedTab != 0) main.SelectedTab = 0;
+        else return;
+        e.Handled = true;
+    }
+
+    private void OnScreenTapped(object? sender, TappedEventArgs e)
+    {
+        if (Main is not { } main || (sender as Control)?.DataContext is not ScreenRow row) return;
+        main.Discover.SelectedRow = row;
+        main.Discover.OpenCommand.Execute(null);
+    }
+
+    private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
+    private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);
+    private async void OnPickChart(object? sender, RoutedEventArgs e) => await IdeaActions.PickChart(sender);
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- allowBackup=false: el codi de sincronització no ha d'anar a la còpia de seguretat del telèfon. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application android:label="Trading Helper" android:icon="@mipmap/icon" android:allowBackup="false" />
+</manifest>

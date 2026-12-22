@@ -26,6 +26,9 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
 
 public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null)
 {
+    public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
+    public string ResultText => Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
+
     public string PlanText => Plan?.State switch
     {
         PlanState.NeedsEntry => "Falta l'entrada",
@@ -82,6 +85,7 @@ public partial class IdeasViewModel : ObservableObject
     private readonly IMarketData _data;
     private readonly IdeaStore _store;
     private readonly InvestingNotes _notes;
+    private readonly SyncClient _sync;
     private readonly Action<string> _open;
     private readonly List<Idea> _ideas;
 
@@ -92,11 +96,16 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _hasFound;
     [ObservableProperty] private bool _isEmpty;
+    [ObservableProperty] private string _syncCode = "";
+    [ObservableProperty] private string _syncStatus = "";
+    [ObservableProperty] private bool _isSynced;
     [ObservableProperty] private IdeaRow? _selectedRow;
 
-    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, Action<string> open)
+    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, Action<string> open)
     {
-        (_data, _store, _notes, _open) = (data, store, notes, open);
+        (_data, _store, _notes, _sync, _open) = (data, store, notes, sync, open);
+        _syncCode = sync.Code?.ToString() ?? "";
+        IsSynced = sync.Code is not null;
         _ideas = store.Load();
         IsEmpty = _ideas.Count == 0;
     }
@@ -124,6 +133,7 @@ public partial class IdeasViewModel : ObservableObject
         foreach (var idea in Found.Where(f => f.Selected).Select(f => f.ToIdea()))
         {
             if (_ideas.Any(i => i.Symbol == idea.Symbol && i.Author == idea.Author && i.Date == idea.Date)) continue;
+            idea.Touch();
             _ideas.Add(idea);
             added++;
         }
@@ -138,6 +148,7 @@ public partial class IdeasViewModel : ObservableObject
     [RelayCommand]
     private async Task Refresh()
     {
+        await SyncAsync();
         IsEmpty = _ideas.Count == 0;
         Message = IsEmpty ? "" : "Actualitzant preus…";
         var rows = await Task.WhenAll(_ideas.ToList().Select(EvaluateAsync));
@@ -148,6 +159,35 @@ public partial class IdeasViewModel : ObservableObject
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
         Message = "";
         SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
+    }
+
+    /// <summary>Si la sincronització falla, el programa segueix funcionant amb el que hi ha en aquest dispositiu.</summary>
+    private async Task SyncAsync()
+    {
+        if (_sync.Code is null) return;
+        SyncStatus = "Sincronitzant…";
+        try
+        {
+            await _sync.SyncAsync(_ideas);
+            SyncStatus = $"Sincronitzat a les {DateTime.Now:HH:mm}.";
+        }
+        catch (DataException e) { SyncStatus = e.Message; }
+    }
+
+    [RelayCommand]
+    private async Task Connect()
+    {
+        if (Core.SyncCode.Parse(SyncCode) is not { } code) { SyncStatus = "Aquest codi no és correcte. Comença per TH1."; return; }
+        _sync.SetCode(code);
+        IsSynced = true;
+        await RefreshCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void Disconnect()
+    {
+        _sync.SetCode(null);
+        (IsSynced, SyncCode, SyncStatus) = (false, "", "Desconnectat. Les idees d'aquest dispositiu es queden aquí.");
     }
 
     private async Task SaveAndRefresh()
@@ -187,6 +227,7 @@ public partial class IdeasViewModel : ObservableObject
     {
         if (SelectedRow is not { } r) return;
         _ideas.RemoveAll(i => i.Id == r.Idea.Id);
+        _store.MarkDeleted(r.Idea.Id);
         _store.Save(_ideas);
         await RefreshCommand.ExecuteAsync(null);
     }
