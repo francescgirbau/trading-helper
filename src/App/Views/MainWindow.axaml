@@ -1,0 +1,169 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+        x:Class="TradingHelper.App.Views.MainWindow" x:DataType="vm:MainViewModel"
+        Title="Trading Helper" Width="1360" Height="820" MinWidth="900" MinHeight="600" Background="White">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="12" Margin="24,6,24,10"
+               Text="Eina per aprendre i contrastar idees. No és assessorament financer. Dades de Yahoo Finance, que poden tenir retards o errors."/>
+    <TabControl SelectedIndex="{Binding SelectedTab}" Padding="24,12,24,8">
+
+      <TabItem Header="Idees">
+        <Grid DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel" ColumnDefinitions="320,24,*">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Enganxa missatges del Discord"/>
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,4,0,8"
+                       Text="Copia'ls amb el nom i l'hora de qui escriu. Trobaré les accions que mencionen, com $AAPL o SAN.MC."/>
+            <TextBox DockPanel.Dock="Top" Name="Paste" Text="{Binding Pasted}" AcceptsReturn="True" TextWrapping="Wrap" Height="150"
+                     PlaceholderText="Marc — 20/12/2026 15:41&#x0a;Compro $NVDA, crec que pujarà"/>
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,8,0,4" Text="Data dels missatges que no en portin"/>
+            <CalendarDatePicker DockPanel.Dock="Top" SelectedDate="{Binding DefaultDate}" CustomDateFormatString="dd/MM/yyyy" SelectedDateFormat="Custom" HorizontalAlignment="Stretch"/>
+            <Button DockPanel.Dock="Top" Classes="accent" Margin="0,10" Content="Troba les accions" Command="{Binding SearchCommand}"/>
+            <Button DockPanel.Dock="Bottom" Classes="accent" Margin="0,8,0,0" Content="Desa les marcades" Command="{Binding SaveCommand}" IsVisible="{Binding HasFound}"/>
+            <ScrollViewer IsVisible="{Binding HasFound}">
+              <ItemsControl ItemsSource="{Binding Found}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FoundIdeaViewModel">
+                    <Border Background="{StaticResource Panel}" CornerRadius="6" Padding="10,6" Margin="0,0,12,6">
+                      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                        <CheckBox IsChecked="{Binding Selected}" Content="{Binding Symbol}" FontWeight="SemiBold"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}"/>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" FontSize="12" Text="{Binding Detail}"/>
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding Text}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+
+          <Grid Grid.Column="2" RowDefinitions="Auto,Auto,3*,Auto,2*">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Content="Analitza l'empresa" Command="{Binding OpenCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Content="Esborra" Command="{Binding DeleteCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Content="Actualitza" Command="{Binding RefreshCommand}"/>
+              </StackPanel>
+              <TextBlock Classes="h2" VerticalAlignment="Center" Text="Com han anat les idees"/>
+            </DockPanel>
+            <TextBlock Grid.Row="1" Classes="muted" Margin="0,6" Text="{Binding Message}"/>
+            <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" DoubleTapped="OnIdeaDoubleTapped">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Símbol" Binding="{Binding Symbol}" Width="90"/>
+                <DataGridTextColumn Header="Qui" Binding="{Binding Author}" Width="90"/>
+                <DataGridTextColumn Header="Data" Binding="{Binding DateText}" Width="105" SortMemberPath="Date"/>
+                <DataGridTextColumn Header="Idea" Binding="{Binding Direction}" Width="85"/>
+                <DataGridTextColumn Header="Acció" Binding="{Binding StockText}" Width="85" SortMemberPath="Stock"/>
+                <DataGridTextColumn Header="Índex" Binding="{Binding IndexText}" Width="85"/>
+                <DataGridTextColumn Header="Avantatge" Binding="{Binding EdgeText}" Width="112" SortMemberPath="Edge"/>
+                <DataGridTextColumn Header="Al mes" Binding="{Binding MonthText}" Width="92"/>
+                <DataGridTextColumn Header="A 3 mesos" Binding="{Binding QuarterText}" Width="110"/>
+                <DataGridTextColumn Header="Supera l'índex?" Binding="{Binding Status}" Width="*" MinWidth="135"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Grid.Row="2" IsVisible="{Binding IsEmpty}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380" TextAlignment="Center"
+                       Text="Encara no hi ha cap idea desada. Enganxa missatges a l'esquerra i et diré si haurien guanyat més que comprar l'índex."/>
+            <StackPanel Grid.Row="3" Margin="0,14,0,6">
+              <TextBlock Classes="h2" Text="A qui val la pena escoltar"/>
+              <TextBlock Classes="muted" Text="L'avantatge és el que hauries guanyat de més que amb l'índex, comprant al tancament del dia següent. Amb poques idees, encertar pot ser només sort."/>
+            </StackPanel>
+            <DataGrid Grid.Row="4" ItemsSource="{Binding Authors}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Qui" Binding="{Binding Author}" Width="*"/>
+                <DataGridTextColumn Header="Superen l'índex" Binding="{Binding Beat}" SortMemberPath="Ideas"/>
+                <DataGridTextColumn Header="Avantatge típic (mediana)" Binding="{Binding Median}"/>
+                <DataGridTextColumn Header="Avantatge mitjà" Binding="{Binding Average}"/>
+                <DataGridTextColumn Header="Fiabilitat" Binding="{Binding Reliability}" Width="170"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="Empresa">
+        <DockPanel DataContext="{Binding Company}" x:DataType="vm:CompanyViewModel">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8">
+            <TextBox Name="SymbolBox" Width="200" Text="{Binding Symbol}" PlaceholderText="Símbol">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AnalyzeCommand}"/></TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="accent" Content="Analitza" Command="{Binding AnalyzeCommand}"/>
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,8" Text="{Binding Message}"/>
+          <ScrollViewer IsVisible="{Binding HasResult}">
+            <StackPanel Spacing="8" Margin="0,0,16,0">
+              <TextBlock Classes="h1" Text="{Binding Title}"/>
+              <TextBlock FontSize="16" TextWrapping="Wrap" Text="{Binding Summary}"/>
+              <Grid ColumnDefinitions="*,24,*">
+                <ItemsControl ItemsSource="{Binding Checks}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CheckRow">
+                      <Grid ColumnDefinitions="110,*" Margin="0,6">
+                        <Border Background="{Binding Background}" CornerRadius="4" Padding="8,3" VerticalAlignment="Top" HorizontalAlignment="Left">
+                          <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock FontSize="13" Text="{Binding Icon}"/><TextBlock FontSize="13" Text="{Binding Label}"/></StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                          <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Value}"/><TextBlock FontWeight="SemiBold" Text="{Binding Title}"/></DockPanel>
+                          <TextBlock Classes="muted" FontSize="13" Text="{Binding Why}"/>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="h2" Text="100 € invertits al principi, amb dividends"/>
+                  <v:LineChart Height="280" Series="{Binding PriceChart}"/>
+                  <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>
+                  <TextBlock Classes="muted" Text="{Binding BacktestNote}"/>
+                  <v:LineChart Height="250" Series="{Binding BacktestChart}"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="muted" Text="Tria una estratègia per veure-la al gràfic. Inclou un cost del 0,1 % per cada compra o venda; no inclou impostos."/>
+              <DataGrid ItemsSource="{Binding Backtests}" SelectedItem="{Binding SelectedBacktest}" Height="210">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Estratègia" Binding="{Binding Name}"/>
+                  <DataGridTextColumn Header="Guany anual" Binding="{Binding Annual}"/>
+                  <DataGridTextColumn Header="1a meitat" Binding="{Binding First}"/>
+                  <DataGridTextColumn Header="2a meitat" Binding="{Binding Second}"/>
+                  <DataGridTextColumn Header="Pitjor caiguda" Binding="{Binding Drawdown}"/>
+                  <DataGridTextColumn Header="Temps invertit" Binding="{Binding Invested}"/>
+                  <DataGridTextColumn Header="Operacions" Binding="{Binding Trades}"/>
+                  <DataGridTextColumn Header="Com funciona" Binding="{Binding Explanation}" Width="*" MinWidth="300"/>
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Descobrir">
+        <DockPanel DataContext="{Binding Discover}" x:DataType="vm:DiscoverViewModel">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12">
+            <ComboBox Width="260" ItemsSource="{Binding Sectors}" SelectedItem="{Binding Sector}"/>
+            <Button Classes="accent" Content="Busca" Command="{Binding ScanCommand}"/>
+            <Button Content="Atura" Command="{Binding ScanCancelCommand}"/>
+            <TextBlock VerticalAlignment="Center" Text="Falla com a màxim"/>
+            <NumericUpDown Width="120" Minimum="0" Maximum="9" FormatString="0" Value="{Binding MaximumBad}"/>
+            <CheckBox Content="Només amb tendència alcista" IsChecked="{Binding OnlyUptrend}"/>
+          </StackPanel>
+          <ProgressBar DockPanel.Dock="Top" Margin="0,10,0,0" Value="{Binding Progress}" IsVisible="{Binding ScanCommand.IsRunning}"/>
+          <DockPanel DockPanel.Dock="Top" Margin="0,8">
+            <Button DockPanel.Dock="Right" Content="Analitza l'empresa" Command="{Binding OpenCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Message}"/>
+          </DockPanel>
+          <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" DoubleTapped="OnScreenDoubleTapped">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Acció" Binding="{Binding Symbol}" Width="85"/>
+              <DataGridTextColumn Header="Empresa" Binding="{Binding Name}" Width="*" MinWidth="160"/>
+              <DataGridTextColumn Header="Comprovacions" Binding="{Binding Score}" SortMemberPath="Good"/>
+              <DataGridTextColumn Header="Vendes" Binding="{Binding Growth}"/>
+              <DataGridTextColumn Header="ROE" Binding="{Binding Roe}"/>
+              <DataGridTextColumn Header="PER" Binding="{Binding PeText}" SortMemberPath="Pe"/>
+              <DataGridTextColumn Header="Últim any" Binding="{Binding YearText}" SortMemberPath="Year"/>
+              <DataGridTextColumn Header="Falla en" Binding="{Binding Failed}" Width="*" MinWidth="200"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

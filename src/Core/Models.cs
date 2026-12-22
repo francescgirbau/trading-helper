@@ -1,0 +1,61 @@
+namespace TradingHelper.Core;
+
+/// <summary>Tancament diari. <c>Adjusted</c> ja té en compte dividends i splits.</summary>
+public readonly record struct Bar(DateOnly Date, double Close, double Adjusted);
+
+public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars);
+
+public sealed record YearFigures(DateOnly PeriodEnd)
+{
+    public double? Revenue { get; set; }
+    public double? NetIncome { get; set; }
+    public double? FreeCashFlow { get; set; }
+    public double? Ebitda { get; set; }
+    public double? TotalDebt { get; set; }
+    public double? Cash { get; set; }
+    public double? Equity { get; set; }
+    public double? DilutedShares { get; set; }
+}
+
+public sealed record Fundamentals(
+    string Symbol, string Currency, IReadOnlyList<YearFigures> Years, double? EarningsPerShare, string EarningsCurrency)
+{
+    /// <summary>PER amb el benefici per acció dels últims dotze mesos. Null si les divises no coincideixen.</summary>
+    public double? PriceToEarnings(PriceHistory prices)
+    {
+        if (EarningsPerShare is not { } eps || eps <= 0) return null;
+        var price = prices.Bars[^1].Close;
+        // Londres cotitza en penics (GBp) i els comptes van en lliures.
+        if (prices.Currency == "GBp" && EarningsCurrency == "GBP") return price / 100 / eps;
+        return prices.Currency == EarningsCurrency ? price / eps : null;
+    }
+}
+
+public enum Direction { Bullish, Bearish }
+
+public sealed class Idea
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Symbol { get; set; } = "";
+    public string Author { get; set; } = "";
+    public DateOnly Date { get; set; }
+    public Direction Direction { get; set; }
+    public string Text { get; set; } = "";
+}
+
+/// <summary>Error amb un missatge pensat per ensenyar-lo tal qual a l'usuari.</summary>
+public sealed class DataException(string message, Exception? inner = null) : Exception(message, inner);
+
+public interface IMarketData
+{
+    Task<PriceHistory> GetPricesAsync(string symbol, CancellationToken ct = default);
+    Task<Fundamentals> GetFundamentalsAsync(string symbol, CancellationToken ct = default);
+}
+
+public static class Benchmarks
+{
+    /// <summary>ETF que reinverteix o ajusta dividends, perquè la comparació amb l'acció sigui justa.</summary>
+    public static string For(string symbol) => symbol.Contains('.') ? "EXSA.DE" : "SPY";
+
+    public static string NameOf(string benchmark) => benchmark == "SPY" ? "S&P 500" : "STOXX Europe 600";
+}

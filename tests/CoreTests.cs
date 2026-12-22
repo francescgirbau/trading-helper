@@ -1,0 +1,224 @@
+using System.Net;
+using TradingHelper.Core;
+using Xunit;
+
+namespace TradingHelper.Tests;
+
+public class ParserTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 22);
+    private static IReadOnlyList<FoundIdea> Parse(string t, bool monthFirst = false) =>
+        MessageParser.Parse(t, Today, Today, Universe.KnownSymbols, monthFirst);
+
+    [Fact]
+    public void Reads_author_date_and_symbol()
+    {
+        var r = Parse("Marc — 10/11/2026 15:41\nCompro $NVDA avui\nPau — Ayer a las 9:05\nPosaria un short a $tsla\nAnna — 08:12\nSAN.MC barata");
+        Assert.Equal(3, r.Count);
+        Assert.Equal(("NVDA", "Marc", new DateOnly(2026, 11, 10), Direction.Bullish), (r[0].Symbol, r[0].Author, r[0].Date, r[0].Direction));
+        Assert.Equal(("TSLA", "Pau", new DateOnly(2026, 12, 21), Direction.Bearish), (r[1].Symbol, r[1].Author, r[1].Date, r[1].Direction));
+        Assert.Equal(("SAN.MC", "Anna", Today), (r[2].Symbol, r[2].Author, r[2].Date));
+    }
+
+    [Fact] public void American_dates() => Assert.Equal(new DateOnly(2026, 11, 10), Parse("Marc — 11/10/2026 3:41 PM\n$NVDA", true)[0].Date);
+    [Fact] public void Impossible_order_is_swapped() => Assert.Equal(new DateOnly(2026, 11, 20), Parse("Marc — 11/20/26, 3:41 PM\n$NVDA")[0].Date);
+    [Theory, InlineData(false), InlineData(true)]
+    public void Date_order_comes_from_the_text_not_from_windows(bool windowsMonthFirst)
+    {
+        Assert.Equal(new DateOnly(2026, 6, 5), Parse("A — 05/06/2026 15:41\n$NVDA\nB — 24/08/2026 15:41\n$AMD", windowsMonthFirst)[0].Date);
+        Assert.Equal(new DateOnly(2026, 5, 6), Parse("A — 05/06/2026 3:41 PM\n$NVDA", windowsMonthFirst)[0].Date);
+        Assert.Equal(new DateOnly(2026, 11, 12), Parse("A — 11/12/2026 15:41\n$NVDA\nB — 11/13/2026 15:41\n$AMD", windowsMonthFirst)[0].Date);
+    }
+
+    [Fact] public void Dollar_amounts_and_unknown_words_are_ignored() => Assert.Empty(Parse("HOLA, val $150 i puja, WOW"));
+
+    [Fact]
+    public void Bare_known_word_is_uncertain()
+    {
+        var f = Assert.Single(Parse("Crec que AMD pot pujar"));
+        Assert.Equal("AMD", f.Symbol);
+        Assert.False(f.Certain);
+    }
+
+    [Theory, InlineData("$BRK.B", "BRK-B"), InlineData("miro $AAPL.", "AAPL"), InlineData("($MSFT)", "MSFT"), InlineData("$SAN.MC", "SAN.MC")]
+    public void Symbol_forms(string text, string expected) => Assert.Equal(expected, Assert.Single(Parse(text)).Symbol);
+
+    [Fact] public void Dash_in_a_sentence_is_not_a_header() => Assert.Equal("", Parse("Mireu això — $AAPL obre a bon preu")[0].Author);
+}
+
+public class BacktestTests
+{
+    internal static List<Bar> Bars(int n, Func<int, double> price, DateOnly? start = null)
+    {
+        var d = start ?? new DateOnly(2020, 1, 1);
+        return Enumerable.Range(0, n).Select(i => new Bar(d.AddDays(i), price(i), price(i))).ToList();
+    }
+
+    [Fact]
+    public void Buy_and_hold_equals_price_change_less_one_cost()
+    {
+        var bars = Bars(800, i => 100 + i);
+        var r = Backtester.Run(bars, Backtester.Strategies[0]);
+        Assert.Equal(bars[^1].Adjusted / bars[Backtester.Warmup].Adjusted * 0.999, r.Curve[^1].Value, 9);
+        Assert.Equal(1, r.Trades);
+        Assert.Equal(1, r.TimeInvested);
+    }
+
+    [Fact]
+    public void Signal_is_acted_on_one_session_later()
+    {
+        // Senyal només al tancament de 400: es compra al tancament de 401 i es ven al de 402.
+        var bars = Bars(800, i => i <= 400 ? 100 : i == 401 ? 200 : i == 402 ? 220 : 500);
+        var s = new Strategy("", "", b => Enumerable.Range(0, b.Count).Select(i => i == 400).ToArray());
+        var r = Backtester.Run(bars, s);
+        Assert.Equal(1.1 * 0.999 * 0.999, r.Curve[^1].Value, 9);
+        Assert.Equal(2, r.Trades);
+    }
+
+    [Fact]
+    public void Changing_the_future_never_changes_the_past()
+    {
+        var rnd = new Random(7);
+        double p = 100;
+        var a = Bars(1200, _ => p *= 1 + (rnd.NextDouble() - 0.49) * 0.05);
+        var b = a.Select((x, i) => i < 900 ? x : new Bar(x.Date, x.Close * 3, x.Adjusted * 3)).ToList();
+        foreach (var s in Backtester.Strategies)
+        {
+            var ca = Backtester.Run(a, s).Curve; var cb = Backtester.Run(b, s).Curve;
+            for (var i = 0; i < 900 - Backtester.Warmup; i++) Assert.Equal(ca[i].Value, cb[i].Value, 12);
+        }
+    }
+
+    [Fact] public void Drawdown() => Assert.Equal(-0.5, Indicators.MaxDrawdown([100, 200, 100, 150]), 12);
+    [Fact] public void Annualized_doubles_in_two_years() => Assert.Equal(Math.Sqrt(2) - 1, Indicators.Annualized(1, new(2020, 1, 1), new(2022, 1, 1)), 3);
+    [Fact] public void Dip_buyer_waits_for_the_fall_and_sells_at_recovery()
+    {
+        var bars = Bars(700, i => i < 400 ? 100 : i < 500 ? 75 : 110);
+        var r = Backtester.Run(bars, Backtester.Strategies[4]);
+        Assert.Equal(2, r.Trades);
+        Assert.Equal(110 / 75.0 * 0.999 * 0.999, r.Curve[^1].Value, 9);
+    }
+}
+
+public class TrackerTests
+{
+    private static readonly DateOnly D = new(2020, 1, 1);
+    private static Idea Idea(Direction d = Direction.Bullish, int day = 9, string who = "A", string s = "X") => new() { Symbol = s, Author = who, Date = D.AddDays(day), Direction = d };
+
+    [Fact]
+    public void Entry_is_the_close_after_the_message()
+    {
+        // El dia del missatge (9) ja havia pujat a 200; s'entra el dia 10 a 200, no a 100.
+        var stock = BacktestTests.Bars(50, i => i < 9 ? 100 : i < 49 ? 200 : 260);
+        var index = BacktestTests.Bars(50, i => i < 49 ? 100 : 110);
+        var o = IdeaTracker.Evaluate(Idea(), stock, index)!;
+        Assert.Equal(D.AddDays(10), o.Entry);
+        Assert.Equal(0.3, o.Stock, 9); Assert.Equal(0.1, o.Index, 9); Assert.Equal(0.2, o.Edge, 9);
+        Assert.Equal(0, o.EdgeAfterMonth!.Value, 9);
+        Assert.Null(o.EdgeAfterQuarter);
+        Assert.Equal(-0.2, IdeaTracker.Evaluate(Idea(Direction.Bearish), stock, index)!.Edge, 9);
+    }
+
+    [Fact]
+    public void Too_recent_or_missing_history_gives_nothing()
+    {
+        var bars = BacktestTests.Bars(11, _ => 100);
+        Assert.Null(IdeaTracker.Evaluate(Idea(), bars, bars));
+        Assert.Null(IdeaTracker.Evaluate(Idea(day: -400), bars, bars));
+    }
+
+    [Fact]
+    public void Repeating_an_idea_counts_once()
+    {
+        IdeaOutcome O(int day, double edge, string s = "X") => new(Idea(day: day, s: s), D, 0, 0, edge, null, null, 5);
+        var a = Assert.Single(IdeaTracker.ByAuthor([O(0, .1), O(5, .3), O(29, .3), O(31, -.2), O(3, .4, "Y")]));
+        Assert.Equal((3, 2), (a.Ideas, a.Beat));
+        Assert.Equal(0.1, a.MedianEdge, 12);
+    }
+}
+
+public class YahooTests
+{
+    internal const string Prices = """
+    {"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","gmtoffset":-18000,"longName":"Apple Inc."},
+    "timestamp":[1767364200,1767623400,1767709800,1767733200],"indicators":{"quote":[{"close":[100.0,null,110.0,111.0]}],"adjclose":[{"adjclose":[99.0,null,109.0,110.0]}]}}],"error":null}}
+    """;
+
+    [Fact]
+    public void Parses_prices_skipping_gaps_and_repeated_day()
+    {
+        var p = YahooData.ParsePrices("AAPL", Prices);
+        Assert.Equal("Apple Inc.", p.Name);
+        Assert.Equal([new Bar(new(2026, 1, 2), 100, 99), new Bar(new(2026, 1, 6), 111, 110)], p.Bars);
+    }
+
+    [Fact]
+    public void Parses_fundamentals()
+    {
+        var f = YahooData.ParseFundamentals("X", """
+        {"timeseries":{"result":[
+          {"meta":{"type":["annualTotalRevenue"]}},
+          {"meta":{"type":["EQ2CG_12M"]},"timestamp":[1,2],"EQ2CG_12M":[null,{"asOfDate":"2024-12-31","currencyCode":"EUR","restatedValue":{"raw":100}},{"asOfDate":"2025-12-31","currencyCode":"EUR","restatedValue":{"raw":1.2E2}}]},
+          {"meta":{"type":["annualNetIncome"]},"timestamp":[2],"annualNetIncome":[{"asOfDate":"2025-12-31","currencyCode":"EUR","reportedValue":{"raw":12}}]},
+          {"meta":{"type":["annualEBITDA"]}},
+          {"meta":{"type":["EQ4P8_TTM"]},"timestamp":[2],"EQ4P8_TTM":[{"asOfDate":"2026-09-30","currencyCode":"GBP","restatedValue":{"raw":2}},{"asOfDate":"2026-06-30","currencyCode":"GBP","restatedValue":{"raw":1}}]}],"error":null}}
+        """);
+        Assert.Equal("EUR", f.Currency); Assert.Equal(2, f.EarningsPerShare); Assert.Equal(2, f.Years.Count);
+        Assert.Equal((120d, 12d), (f.Years[1].Revenue, f.Years[1].NetIncome));
+        PriceHistory At(double price, string currency) => new("X", "X", currency, [new Bar(new(2026, 12, 1), price, price)]);
+        Assert.Equal(15, f.PriceToEarnings(At(30, "GBP")));
+        Assert.Equal(15, f.PriceToEarnings(At(3000, "GBp")));
+        Assert.Null(f.PriceToEarnings(At(30, "USD")));
+    }
+
+    private sealed class Handler(Func<HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { Calls++; return Task.FromResult(reply()); }
+    }
+
+    [Fact]
+    public async Task Uses_cache_and_explains_unknown_symbols()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var h = new Handler(() => new(HttpStatusCode.OK) { Content = new StringContent(Prices) });
+        var y = new YahooData(new HttpClient(h), dir);
+        await y.GetPricesAsync("AAPL"); await y.GetPricesAsync("AAPL");
+        Assert.Equal(1, h.Calls);
+        var missing = new YahooData(new HttpClient(new Handler(() => new(HttpStatusCode.NotFound))), dir);
+        Assert.Contains("ZZZZ", (await Assert.ThrowsAsync<DataException>(() => missing.GetPricesAsync("ZZZZ"))).Message);
+    }
+}
+
+public class AnalyzerTests
+{
+    private static YearFigures Y(int year, double rev, double ni, double fcf, double ebitda, double debt, double cash, double eq, double sh) =>
+        new(new DateOnly(year, 12, 31)) { Revenue = rev, NetIncome = ni, FreeCashFlow = fcf, Ebitda = ebitda, TotalDebt = debt, Cash = cash, Equity = eq, DilutedShares = sh };
+    private static PriceHistory P(Func<int, double> f) => new("X", "X", "USD", BacktestTests.Bars(600, f));
+
+    [Fact]
+    public void Healthy_company_passes_everything()
+    {
+        var f = new Fundamentals("X", "USD", [Y(2023, 100, 15, 10, 25, 20, 10, 60, 100), Y(2025, 121, 20, 12, 30, 20, 10, 80, 98)], 40, "USD");
+        var r = CompanyAnalyzer.Analyze(P(i => 100 + i), f, false);
+        Assert.All(r.Checks, c => Assert.Equal(CheckResult.Good, c.Result));
+        Assert.Equal("+10,0 % l'any", r.Checks[0].Value);
+    }
+
+    [Fact]
+    public void Troubled_company_fails()
+    {
+        var f = new Fundamentals("X", "USD", [Y(2023, 100, -5, -5, 2, 90, 1, 30, 100), Y(2025, 80, -20, -10, -4, 120, 1, 10, 140)], -3, "USD");
+        var r = CompanyAnalyzer.Analyze(P(i => 1000 - i * 1.5), f, false);
+        Assert.Equal(9, r.Bad);
+    }
+
+    [Fact]
+    public void Banks_and_missing_data_are_not_graded()
+    {
+        var r = CompanyAnalyzer.Analyze(P(_ => 100), null, true);
+        Assert.Equal(7, r.Checks.Count(c => c.Result == CheckResult.Unknown));
+    }
+
+    [Fact] public void Lists_load() { Assert.Equal(503, Universe.SP500.Count); Assert.Equal(34, Universe.Ibex.Count); Assert.All(Universe.SP500, c => Assert.NotEmpty(c.Sector)); }
+}

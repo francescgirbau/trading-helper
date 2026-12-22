@@ -1,0 +1,24 @@
+# Trading Helper
+
+Programa d'escriptori en C# (.NET 10 i Avalonia) per contrastar idees d'accions i descobrir-ne de pròpies.
+
+- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més.
+- **Empresa**: nou comprovacions explicades (creixement, deute, valoració…) i cinc estratègies provades amb fins a deu anys de preus.
+- **Descobrir**: aplica les mateixes comprovacions a tot un sector del S&P 500 o a empreses espanyoles grans.
+
+## Executar des del codi
+
+    dotnet run --project src/App
+    dotnet test
+
+## Crear l'executable per a Windows
+
+    dotnet publish src/App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publicat
+
+## Coses a saber
+
+- Els preus i comptes surten de Yahoo Finance, que no és una API oficial i pot canviar o limitar peticions. Tot l'accés és a `src/Core/YahooData.cs`.
+- Les idees es desen a `%LocalAppData%\TradingHelper\idees.json`, només al teu ordinador.
+- L'índex de comparació és l'ETF SPY (S&P 500) per a accions dels EUA i EXSA.DE (STOXX Europe 600) per a símbols amb borsa, com SAN.MC. No es converteixen divises.
+- La llista del S&P 500 ve de github.com/datasets/s-and-p-500-companies. Només inclou les empreses que hi són avui, i això fa que el passat sembli millor del que va ser.
+- No és assessorament financer.

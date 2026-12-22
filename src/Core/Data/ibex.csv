@@ -1,0 +1,35 @@
+simbol,nom,sector
+SAN.MC,Banco Santander,Financials
+BBVA.MC,BBVA,Financials
+CABK.MC,CaixaBank,Financials
+SAB.MC,Banc Sabadell,Financials
+BKT.MC,Bankinter,Financials
+UNI.MC,Unicaja,Financials
+MAP.MC,Mapfre,Financials
+ITX.MC,Inditex,Consumer Discretionary
+AMS.MC,Amadeus,Consumer Discretionary
+IBE.MC,Iberdrola,Utilities
+ELE.MC,Endesa,Utilities
+NTGY.MC,Naturgy,Utilities
+ENG.MC,Enagás,Utilities
+RED.MC,Redeia,Utilities
+ANE.MC,Acciona Energía,Utilities
+REP.MC,Repsol,Energy
+TEF.MC,Telefónica,Communication Services
+CLNX.MC,Cellnex,Communication Services
+FER.MC,Ferrovial,Industrials
+ACS.MC,ACS,Industrials
+ANA.MC,Acciona,Industrials
+AENA.MC,Aena,Industrials
+IAG.MC,IAG,Industrials
+SCYR.MC,Sacyr,Industrials
+IDR.MC,Indra,Information Technology
+GRF.MC,Grifols,Health Care
+ROVI.MC,Rovi,Health Care
+ACX.MC,Acerinox,Materials
+MTS.MC,ArcelorMittal,Materials
+COL.MC,Colonial,Real Estate
+MRL.MC,Merlin Properties,Real Estate
+LOG.MC,Logista,Industrials
+FDR.MC,Fluidra,Industrials
+PUIG.MC,Puig,Consumer Staples

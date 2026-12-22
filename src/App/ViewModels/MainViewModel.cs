@@ -1,0 +1,27 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using TradingHelper.Core;
+
+namespace TradingHelper.App.ViewModels;
+
+public partial class MainViewModel : ObservableObject
+{
+    [ObservableProperty] private int _selectedTab;
+
+    public MainViewModel(IMarketData data, IdeaStore store)
+    {
+        Company = new CompanyViewModel(data);
+        Ideas = new IdeasViewModel(data, store, OpenCompany);
+        Discover = new DiscoverViewModel(data, OpenCompany);
+    }
+
+    public IdeasViewModel Ideas { get; }
+    public CompanyViewModel Company { get; }
+    public DiscoverViewModel Discover { get; }
+
+    private void OpenCompany(string symbol)
+    {
+        SelectedTab = 1;
+        Company.Symbol = symbol;
+        Company.AnalyzeCommand.Execute(null);
+    }
+}
