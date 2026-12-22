@@ -64,6 +64,32 @@ public class UiTests
             Assert.Equal(5, new IdeaStore(file).Load().Count);
             Shot("2-idees");
 
+            // Una idea que espera preu, amb la seva gràfica i el pla
+            main.Ideas.DefaultAuthor = "Pau";
+            main.Ideas.Pasted = "$AVGO acercamiento a la EMAS 10/21 semanal daría una posibilidad de entrada con STOP ajustado.";
+            main.Ideas.SearchCommand.Execute(null);
+            await main.Ideas.SaveCommand.ExecuteAsync(null);
+            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "AVGO");
+            Assert.Equal("Pau", main.Ideas.SelectedRow.Author);
+            Assert.Equal("Falta l'entrada", main.Ideas.SelectedRow.PlanText);
+            main.Ideas.Detail!.UseEmaCommand.Execute("21");
+            Assert.True(IdeaDetailViewModel.TryRead(main.Ideas.Detail.Entry, out var entry));
+            main.Ideas.Detail.Stop = "un";
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Assert.NotEmpty(main.Ideas.Detail.Error);
+            main.Ideas.Detail.Stop = (entry!.Value * 0.95).ToString("0.00", Format.Catalan);
+            main.Ideas.Detail.Target = (entry.Value * 1.2).ToString("0.00", Format.Catalan);
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            await main.Ideas.Detail!.SetChart(window.CaptureRenderedFrame()!);
+            Assert.NotNull(main.Ideas.Detail!.Chart);
+            Assert.Equal("Esperant preu", main.Ideas.SelectedRow!.PlanText);
+            var saved = new IdeaStore(file).Load().Single(i => i.Symbol == "AVGO");
+            Assert.Equal(entry, saved.Entry);
+            Assert.True(File.Exists(new IdeaStore(file).ChartPath(saved)));
+            Shot("5-pla");
+            main.Ideas.CloseDetailCommand.Execute(null);
+            Assert.Null(main.Ideas.Detail);
+
             main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
             main.Ideas.OpenCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
@@ -92,6 +118,13 @@ public class UiTests
                 if (shots is not null) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
             }
         }, CancellationToken.None);
+    }
+
+    [Theory, InlineData("351,5", 351.5), InlineData("351.5", 351.5), InlineData("1.234,50", 1234.5), InlineData("1,234.50", 1234.5), InlineData("$78", 78)]
+    public void Prices_are_read_with_comma_or_dot(string text, double expected)
+    {
+        Assert.True(IdeaDetailViewModel.TryRead(text, out var v));
+        Assert.Equal(expected, v);
     }
 
     public static class TestApp

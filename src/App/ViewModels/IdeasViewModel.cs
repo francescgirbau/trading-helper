@@ -24,8 +24,35 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
     };
 }
 
-public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status)
+public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null)
 {
+    public string PlanText => Plan?.State switch
+    {
+        PlanState.NeedsEntry => "Falta l'entrada",
+        PlanState.Waiting => "Esperant preu",
+        PlanState.Open => $"Oberta {Format.Percent(Plan.Return)}",
+        PlanState.TargetHit => $"Objectiu {Format.Percent(Plan.Return)}",
+        PlanState.StopHit => $"Stop {Format.Percent(Plan.Return)}",
+        _ => "–",
+    };
+
+    public string PlanDetail
+    {
+        get
+        {
+            var text = Plan?.State switch
+            {
+                PlanState.NeedsEntry => "El missatge parla d'esperar un preu. Posa-hi l'entrada i, si n'hi ha, l'stop i l'objectiu, i en faré el seguiment.",
+                PlanState.Waiting => $"Encara no s'ha tocat l'entrada; ara el preu és a {Format.Percent(Bars![^1].Close / Idea.Entry!.Value - 1)} d'aquest nivell.",
+                PlanState.Open => $"Hi hauries entrat el {Format.Date(Plan.Entered!.Value)} i ara tindries {Format.Percent(Plan.Return)}.",
+                PlanState.TargetHit => $"Entrada el {Format.Date(Plan.Entered!.Value)} i objectiu el {Format.Date(Plan.Exited!.Value)}: {Format.Percent(Plan.Return)}.",
+                PlanState.StopHit => $"Entrada el {Format.Date(Plan.Entered!.Value)} i stop el {Format.Date(Plan.Exited!.Value)}: {Format.Percent(Plan.Return)}.",
+                _ => "Sense pla: compto que compres al tancament de l'endemà.",
+            };
+            return TradePlan.RewardToRisk(Idea) is { } r ? $"{text} Pots guanyar {Format.Number(r)} € per cada euro que arrisques." : text;
+        }
+    }
+
     public string Symbol => Idea.Symbol;
     public string Author => Idea.Author;
     public DateOnly Date => Idea.Date;
@@ -58,6 +85,8 @@ public partial class IdeasViewModel : ObservableObject
     private readonly List<Idea> _ideas;
 
     [ObservableProperty] private string _pasted = "";
+    [ObservableProperty] private string _defaultAuthor = "";
+    [ObservableProperty] private IdeaDetailViewModel? _detail;
     [ObservableProperty] private DateTime? _defaultDate = DateTime.Today;
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _hasFound;
@@ -82,7 +111,7 @@ public partial class IdeasViewModel : ObservableObject
         var today = DateOnly.FromDateTime(DateTime.Today);
         var date = DefaultDate is { } d ? DateOnly.FromDateTime(d) : today;
         var monthFirst = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern.StartsWith('M');
-        foreach (var f in MessageParser.Parse(Pasted, date, today, Universe.KnownSymbols, monthFirst)) Found.Add(new(f));
+        foreach (var f in MessageParser.Parse(Pasted, date, today, Universe.KnownSymbols, monthFirst, DefaultAuthor.Trim())) Found.Add(new(f));
         HasFound = Found.Count > 0;
         Message = HasFound ? "" : "No hi he trobat cap acció. Escriu els símbols amb $ al davant (per exemple $AAPL) o amb la borsa (SAN.MC).";
     }
@@ -111,17 +140,29 @@ public partial class IdeasViewModel : ObservableObject
         IsEmpty = _ideas.Count == 0;
         Message = IsEmpty ? "" : "Actualitzant preus…";
         var rows = await Task.WhenAll(_ideas.ToList().Select(EvaluateAsync));
+        var selected = SelectedRow?.Idea.Id;
         Rows.Clear();
         foreach (var row in rows.OrderByDescending(r => r.Date)) Rows.Add(row);
         Authors.Clear();
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
         Message = "";
+        SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
     }
 
-    /// <summary>En triar una idea s'ensenya el missatge original i, si no s'ha pogut avaluar, per què.</summary>
+    private async Task SaveAndRefresh()
+    {
+        _store.Save(_ideas);
+        await RefreshCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void CloseDetail() => SelectedRow = null;
+
+    /// <summary>En triar una idea s'obre el detall i, si no s'ha pogut avaluar, es diu per què.</summary>
     partial void OnSelectedRowChanged(IdeaRow? value)
     {
-        if (value is not null) Message = value.Outcome is null ? $"{value.Status} «{value.Idea.Text}»" : $"«{value.Idea.Text}»";
+        Detail = value is null ? null : new(value, _store, SaveAndRefresh);
+        if (value is not null) Message = value.Bars is null ? value.Status : "";
     }
 
     private async Task<IdeaRow> EvaluateAsync(Idea idea)
@@ -131,7 +172,8 @@ public partial class IdeasViewModel : ObservableObject
             var stock = await _data.GetPricesAsync(idea.Symbol);
             var index = await _data.GetPricesAsync(Benchmarks.For(idea.Symbol));
             var outcome = IdeaTracker.Evaluate(idea, stock.Bars, index.Bars);
-            return new(idea, outcome, outcome is null ? "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No");
+            var plan = TradePlan.Follow(idea, stock.Bars);
+            return new(idea, outcome, outcome is null ? plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars);
         }
         catch (DataException e) { return new(idea, null, e.Message); }
     }

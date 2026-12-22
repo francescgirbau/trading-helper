@@ -7,6 +7,11 @@ public sealed class IdeaStore(string path)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>Carpeta on es guarden les gràfiques de les idees.</summary>
+    public string ChartFolder { get; } = Path.Combine(Path.GetDirectoryName(path)!, "grafiques");
+
+    public string? ChartPath(Idea idea) => idea.Chart is { } c ? Path.Combine(ChartFolder, Path.GetFileName(c)) : null;
+
     public List<Idea> Load()
     {
         if (!File.Exists(path)) return [];

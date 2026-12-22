@@ -1,0 +1,87 @@
+using System.Globalization;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TradingHelper.Core;
+
+namespace TradingHelper.App.ViewModels;
+
+/// <summary>Gràfica i pla (entrada, stop, objectiu) de la idea triada.</summary>
+public partial class IdeaDetailViewModel : ObservableObject
+{
+    private readonly IdeaRow _row;
+    private readonly IdeaStore _store;
+    private readonly Func<Task> _changed;
+
+    [ObservableProperty] private string _author;
+    [ObservableProperty] private string _entry;
+    [ObservableProperty] private string _stop;
+    [ObservableProperty] private string _target;
+    [ObservableProperty] private string _error = "";
+    [ObservableProperty] private Bitmap? _chart;
+
+    public IdeaDetailViewModel(IdeaRow row, IdeaStore store, Func<Task> changed)
+    {
+        (_row, _store, _changed) = (row, store, changed);
+        var idea = row.Idea;
+        _author = idea.Author;
+        (_entry, _stop, _target) = (Show(idea.Entry), Show(idea.Stop), Show(idea.Target));
+        if (store.ChartPath(idea) is { } path && File.Exists(path))
+            try { _chart = new Bitmap(path); }
+            catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { _error = "No puc obrir la gràfica desada."; }
+    }
+
+    public string Title => $"{_row.Symbol} · {_row.Direction.ToLowerInvariant()} · {_row.DateText}";
+    public string Text => _row.Idea.Text;
+    public string PlanText => _row.PlanDetail;
+    public string EmaText => _row.Bars is { Count: > 0 } bars
+        ? $"Ara: {Price(bars[^1].Close)}. Mitjana de 10 setmanes: {Distance(bars, 10)}. De 21 setmanes: {Distance(bars, 21)}." : "";
+
+    private static string Distance(IReadOnlyList<Bar> bars, int weeks) =>
+        TradePlan.WeeklyEma(bars, weeks) is { } ema ? $"{Price(ema)} ({Format.Percent(ema / bars[^1].Close - 1)})" : "sense dades";
+
+    [RelayCommand]
+    private void UseEma(string weeks)
+    {
+        if (_row.Bars is { } bars && TradePlan.WeeklyEma(bars, int.Parse(weeks, CultureInfo.InvariantCulture)) is { } ema) Entry = Show(Math.Round(ema, 2));
+    }
+
+    [RelayCommand]
+    private async Task Save()
+    {
+        if (!TryRead(Entry, out var entry) || !TryRead(Stop, out var stop) || !TryRead(Target, out var target))
+        {
+            Error = "Els preus han de ser números, per exemple 351,50.";
+            return;
+        }
+        if (TradePlan.Validate(_row.Idea.Direction, entry, stop, target) is { } problem) { Error = problem; return; }
+        Error = "";
+        var idea = _row.Idea;
+        (idea.Author, idea.Entry, idea.Stop, idea.Target) = (Author.Trim(), entry, stop, target);
+        await _changed();
+    }
+
+    public async Task SetChart(Bitmap image)
+    {
+        Directory.CreateDirectory(_store.ChartFolder);
+        _row.Idea.Chart = $"{_row.Idea.Id}.png";
+        using (var file = File.Create(_store.ChartPath(_row.Idea)!)) image.Save(file, new PngBitmapEncoderOptions());
+        await _changed();
+    }
+
+    private static string Price(double v) => v.ToString("N2", Format.Catalan);
+    private static string Show(double? v) => v?.ToString("0.####", Format.Catalan) ?? "";
+
+    /// <summary>Accepta 351,5 i 351.5. Amb els dos signes, l'últim és el decimal.</summary>
+    internal static bool TryRead(string? text, out double? value)
+    {
+        value = null;
+        var t = (text ?? "").Trim().TrimStart('$').Replace(" ", "");
+        if (t.Length == 0) return true;
+        var last = t.LastIndexOfAny([',', '.']);
+        if (last >= 0) t = t[..last].Replace(",", "").Replace(".", "") + "." + t[(last + 1)..];
+        if (!double.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) || v <= 0) return false;
+        value = v;
+        return true;
+    }
+}

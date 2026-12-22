@@ -41,7 +41,7 @@ public sealed class YahooData : IMarketData
 
     public async Task<PriceHistory> GetPricesAsync(string symbol, CancellationToken ct = default)
     {
-        var json = await FetchAsync(symbol, "preus", TimeSpan.FromHours(6),
+        var json = await FetchAsync(symbol, "preus", TimeSpan.FromHours(1),
             $"{Host}/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=10y&interval=1d&events=div%2Csplit",
             text => ParsePrices(symbol, text).Bars.Count > 0, ct);
         return ParsePrices(symbol, json);
@@ -73,7 +73,9 @@ public sealed class YahooData : IMarketData
         {
             var offset = meta.TryGetProperty("gmtoffset", out var g) ? g.GetInt64() : 0;
             var indicators = r.GetProperty("indicators");
-            var closes = indicators.GetProperty("quote")[0].GetProperty("close");
+            var quote = indicators.GetProperty("quote")[0];
+            var closes = quote.GetProperty("close");
+            double At(string name, int i) => quote.TryGetProperty(name, out var v) && Number(v[i]) is { } n ? n : 0;
             var adjusted = indicators.TryGetProperty("adjclose", out var a) && a.GetArrayLength() > 0
                 && a[0].TryGetProperty("adjclose", out var values) ? values : closes;
             for (var i = 0; i < stamps.GetArrayLength(); i++)
@@ -81,7 +83,7 @@ public sealed class YahooData : IMarketData
                 // Els dies sense negociació arriben com a null.
                 if (Number(closes[i]) is not { } close || Number(adjusted[i]) is not { } adj || close <= 0 || adj <= 0) continue;
                 var date = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(stamps[i].GetInt64() + offset).UtcDateTime);
-                var bar = new Bar(date, close, adj);
+                var bar = new Bar(date, close, adj, At("high", i), At("low", i));
                 // La sessió en curs pot venir repetida: ens quedem amb l'última.
                 if (bars.Count > 0 && bars[^1].Date == date) bars[^1] = bar; else bars.Add(bar);
             }

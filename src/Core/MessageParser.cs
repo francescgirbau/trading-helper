@@ -31,10 +31,10 @@ public static partial class MessageParser
     [GeneratedRegex(@"\b(long|buy|buying|bullish|calls?|comprar|compro|compra|llargs?|largos?|alcista|undervalued|infravalorada)\b", RegexOptions.IgnoreCase)]
     private static partial Regex BullishWords();
 
-    public static IReadOnlyList<FoundIdea> Parse(string text, DateOnly defaultDate, DateOnly today, IReadOnlySet<string> knownSymbols, bool monthFirst = false)
+    public static IReadOnlyList<FoundIdea> Parse(string text, DateOnly defaultDate, DateOnly today, IReadOnlySet<string> knownSymbols, bool monthFirst = false, string defaultAuthor = "")
     {
         var found = new List<FoundIdea>();
-        var author = "";
+        var author = defaultAuthor;
         var date = defaultDate;
         var body = new List<string>();
         var lines = text.ReplaceLineEndings("\n").Split('\n');

@@ -17,6 +17,11 @@ public static class IdeaTracker
     /// <summary>Retorna null si encara no hi ha hagut cap sessió completa després de la idea.</summary>
     public static IdeaOutcome? Evaluate(Idea idea, IReadOnlyList<Bar> stock, IReadOnlyList<Bar> index)
     {
+        // Una idea que espera un preu no s'ha de jutjar fins que s'hi ha entrat.
+        var plan = TradePlan.Follow(idea, stock);
+        if (plan.State is PlanState.NeedsEntry or PlanState.Waiting) return null;
+        if (plan.Entered is { } entered) return EvaluatePlan(idea, plan, entered, stock, index);
+
         // S'entra al tancament de la sessió següent al missatge: és un preu que realment hauries pogut aconseguir.
         var start = FirstAfter(stock, idea.Date);
         if (start < 0 || start >= stock.Count - 1) return null;
@@ -34,6 +39,18 @@ public static class IdeaTracker
             var x = index[b].Adjusted / index[a].Adjusted - 1;
             return (s, x, idea.Direction == Direction.Bullish ? s - x : x - s);
         }
+    }
+
+    /// <summary>Compara l'operació del pla, de l'entrada a la sortida (o fins avui), amb l'índex en els mateixos dies.</summary>
+    private static IdeaOutcome? EvaluatePlan(Idea idea, PlanResult plan, DateOnly entered, IReadOnlyList<Bar> stock, IReadOnlyList<Bar> index)
+    {
+        var end = plan.Exited ?? stock[^1].Date;
+        int a = LastUpTo(index, entered), b = LastUpTo(index, end);
+        if (a < 0 || end == entered && plan.Exited is null) return null;
+        var x = index[b].Adjusted / index[a].Adjusted - 1;
+        var gain = plan.Return!.Value;
+        var bullish = idea.Direction == Direction.Bullish;
+        return new(idea, entered, bullish ? gain : -gain, x, bullish ? gain - x : gain + x, null, null, stock.Count(s => s.Date > entered && s.Date <= end));
     }
 
     /// <summary>Historial de cada autor. Repetir la mateixa acció en 30 dies compta com una sola idea.</summary>

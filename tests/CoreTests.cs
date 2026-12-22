@@ -222,3 +222,75 @@ public class AnalyzerTests
 
     [Fact] public void Lists_load() { Assert.Equal(503, Universe.SP500.Count); Assert.Equal(34, Universe.Ibex.Count); Assert.All(Universe.SP500, c => Assert.NotEmpty(c.Sector)); }
 }
+
+public class PlanTests
+{
+    private static readonly DateOnly D = new(2026, 1, 5);
+    private static Idea Plan(double entry, double? stop = null, double? target = null, Direction d = Direction.Bullish) =>
+        new() { Symbol = "X", Date = D, Entry = entry, Stop = stop, Target = target, Direction = d };
+    // (mínim, màxim, tancament) de cada dia; el primer és el del missatge.
+    private static List<Bar> Days(params (double Low, double High, double Close)[] days) =>
+        days.Select((x, i) => new Bar(D.AddDays(i), x.Close, x.Close, x.High, x.Low)).ToList();
+
+    [Fact] public void Message_day_does_not_count() => Assert.Equal(PlanState.Waiting, TradePlan.Follow(Plan(90), Days((80, 110, 100), (95, 105, 100))).State);
+
+    [Fact]
+    public void Pullback_then_target()
+    {
+        var r = TradePlan.Follow(Plan(90, 85, 100), Days((99, 101, 100), (89, 101, 92), (91, 99, 98), (97, 103, 102)));
+        Assert.Equal((PlanState.TargetHit, D.AddDays(1), D.AddDays(3)), (r.State, r.Entered!.Value, r.Exited!.Value));
+        Assert.Equal(100 / 90.0 - 1, r.Return!.Value, 12);
+    }
+
+    [Fact] public void Same_day_stop_and_target_counts_as_stop() =>
+        Assert.Equal(PlanState.StopHit, TradePlan.Follow(Plan(90, 85, 100), Days((99, 101, 100), (89, 95, 92), (84, 101, 95))).State);
+
+    [Fact] public void Jumping_over_the_price_enters() =>
+        Assert.Equal(PlanState.Open, TradePlan.Follow(Plan(105), Days((99, 101, 100), (108, 112, 110))).State);
+
+    [Fact]
+    public void Bearish_plan_is_mirrored()
+    {
+        var r = TradePlan.Follow(Plan(100, 105, 80, Direction.Bearish), Days((94, 96, 95), (95, 101, 99), (79, 95, 82)));
+        Assert.Equal(PlanState.TargetHit, r.State);
+        Assert.Equal(0.2, r.Return!.Value, 12);
+    }
+
+    [Fact]
+    public void Real_messages_wait_for_a_price()
+    {
+        Assert.True(TradePlan.LooksConditional("$AVGO ¡Buena predisposición a reanudar la tendencia alcista! Cualquier acercamiento a la EMAS 10/21 semanal daría una posibilidad de entrada con STOP ajustado."));
+        Assert.True(TradePlan.LooksConditional("$RBLX ¡Vigilad este valor en retroceso a las EMAS dibujadas para poder entrar con stop indicado!"));
+        Assert.False(TradePlan.LooksConditional("Compro $NVDA, crec que pujarà"));
+    }
+
+    [Fact]
+    public void Outcome_uses_the_plan_and_ignores_ideas_still_waiting()
+    {
+        var index = Days((100, 100, 100), (100, 100, 100), (100, 100, 100), (110, 110, 110));
+        var o = IdeaTracker.Evaluate(Plan(90, 85, 100), Days((99, 101, 100), (89, 101, 92), (91, 99, 98), (97, 103, 102)), index)!;
+        Assert.Equal(100 / 90.0 - 1 - 0.1, o.Edge, 12);
+        Assert.Null(IdeaTracker.Evaluate(Plan(50), index, index));
+    }
+
+    [Fact]
+    public void Plans_must_make_sense()
+    {
+        Assert.Null(TradePlan.Validate(Direction.Bullish, 90, 85, 100));
+        Assert.NotNull(TradePlan.Validate(Direction.Bullish, 90, 95, null));
+        Assert.NotNull(TradePlan.Validate(Direction.Bearish, 90, 85, null));
+        Assert.NotNull(TradePlan.Validate(Direction.Bullish, null, 85, null));
+        Assert.Equal(2, TradePlan.RewardToRisk(Plan(90, 85, 100)));
+    }
+
+    [Fact]
+    public void Weekly_ema_of_a_flat_price_is_the_price_and_uses_weekly_closes()
+    {
+        var flat = Enumerable.Range(0, 400).Select(i => new Bar(D.AddDays(i), 50, 50)).ToList();
+        Assert.Equal(50, TradePlan.WeeklyEma(flat, 10)!.Value, 12);
+        // El dilluns 5/1/2026 comença setmana: només canvien els dies que no la tanquen.
+        var noisy = flat.Select((b, i) => i % 7 == 6 || i == 399 ? b : new Bar(b.Date, 70, 70)).ToList();
+        Assert.Equal(50, TradePlan.WeeklyEma(noisy, 10)!.Value, 12);
+        Assert.Null(TradePlan.WeeklyEma(flat.Take(100).ToList(), 10));
+    }
+}

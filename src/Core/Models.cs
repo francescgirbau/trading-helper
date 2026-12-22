@@ -1,7 +1,12 @@
 namespace TradingHelper.Core;
 
 /// <summary>Tancament diari. <c>Adjusted</c> ja té en compte dividends i splits.</summary>
-public readonly record struct Bar(DateOnly Date, double Close, double Adjusted);
+public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, double High = 0, double Low = 0)
+{
+    // Si falta el màxim o el mínim del dia, val el tancament.
+    public double High { get; init; } = High > 0 ? Math.Max(High, Close) : Close;
+    public double Low { get; init; } = Low > 0 ? Math.Min(Low, Close) : Close;
+}
 
 public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars);
 
@@ -41,6 +46,11 @@ public sealed class Idea
     public DateOnly Date { get; set; }
     public Direction Direction { get; set; }
     public string Text { get; set; } = "";
+    public double? Entry { get; set; }
+    public double? Stop { get; set; }
+    public double? Target { get; set; }
+    /// <summary>Nom del fitxer de la gràfica, dins de la carpeta de gràfiques.</summary>
+    public string? Chart { get; set; }
 }
 
 /// <summary>Error amb un missatge pensat per ensenyar-lo tal qual a l'usuari.</summary>
