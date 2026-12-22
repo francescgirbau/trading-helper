@@ -103,6 +103,7 @@
                             <TextBlock TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" Text="{Binding Text}"/>
                             <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanText}"/>
                             <TextBlock Classes="muted" Text="{Binding EmaText}"/>
+                            <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,Auto">
                               <TextBlock Text="Entrada"/><TextBox Grid.Row="1" Text="{Binding Entry}"/>
                               <TextBlock Grid.Column="2" Text="Stop"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}"/>
@@ -113,6 +114,7 @@
                               <Button Classes="accent" Content="Desa el pla" Command="{Binding SaveCommand}"/>
                               <Button Content="Entrada a 10 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
                               <Button Content="Entrada a 21 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
+                              <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
                             </WrapPanel>
                             <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}"/>
                           </StackPanel>
@@ -140,6 +142,26 @@
             <StackPanel Spacing="8" Margin="0,0,16,0">
               <TextBlock Classes="h1" Text="{Binding Title}"/>
               <TextBlock FontSize="16" TextWrapping="Wrap" Text="{Binding Summary}"/>
+              <ContentControl Content="{Binding Investing}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:InvestingViewModel">
+                    <Border Background="{StaticResource Panel}" CornerRadius="6" Padding="14,10" Margin="0,4,0,8">
+                      <StackPanel Spacing="8">
+                        <WrapPanel ItemSpacing="12" LineSpacing="8">
+                          <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+                          <TextBlock VerticalAlignment="Center" Text="{Binding FairValueLabel}"/>
+                          <TextBox Name="FairValueBox" Width="110" Text="{Binding FairValue}"/>
+                          <TextBlock VerticalAlignment="Center" Text="Salut financera"/>
+                          <TextBox Name="HealthBox" Width="170" MaxLength="40" PlaceholderText="Tal com hi surt" Text="{Binding Health}"/>
+                          <Button Classes="accent" Content="Desa" Command="{Binding SaveCommand}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Comparison}" TextWrapping="Wrap" IsVisible="{Binding Comparison, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock Foreground="#B3261E" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
               <Grid ColumnDefinitions="*,24,*">
                 <ItemsControl ItemsSource="{Binding Checks}">
                   <ItemsControl.ItemTemplate>

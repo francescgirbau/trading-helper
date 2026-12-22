@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using TradingHelper.App.ViewModels;
+using TradingHelper.Core;
 
 namespace TradingHelper.App.Views;
 
@@ -15,6 +16,11 @@ public partial class MainWindow : Window
 
     private void OnIdeaDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(null);
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Discover.OpenCommand.Execute(null);
+
+    private async void OnOpenInvesting(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string symbol }) await Launcher.LaunchUriAsync(InvestingNotes.SearchPage(symbol));
+    }
 
     private async void OnPasteChart(object? sender, RoutedEventArgs e)
     {

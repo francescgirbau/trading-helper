@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TradingHelper.App</RootNamespace>
     <AssemblyName>TradingHelper</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>

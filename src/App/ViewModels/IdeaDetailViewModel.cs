@@ -20,8 +20,9 @@ public partial class IdeaDetailViewModel : ObservableObject
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private Bitmap? _chart;
 
-    public IdeaDetailViewModel(IdeaRow row, IdeaStore store, Func<Task> changed)
+    public IdeaDetailViewModel(IdeaRow row, IdeaStore store, InvestingNote? note, Func<Task> changed)
     {
+        InvestingText = row.Bars is { Count: > 0 } b ? InvestingViewModel.Compare(note, b[^1].Close) : "";
         (_row, _store, _changed) = (row, store, changed);
         var idea = row.Idea;
         _author = idea.Author;
@@ -31,6 +32,8 @@ public partial class IdeaDetailViewModel : ObservableObject
             catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { _error = "No puc obrir la gràfica desada."; }
     }
 
+    public string Symbol => _row.Symbol;
+    public string InvestingText { get; }
     public string Title => $"{_row.Symbol} · {_row.Direction.ToLowerInvariant()} · {_row.DateText}";
     public string Text => _row.Idea.Text;
     public string PlanText => _row.PlanDetail;

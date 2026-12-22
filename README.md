@@ -19,6 +19,7 @@ Programa d'escriptori en C# (.NET 10 i Avalonia) per contrastar idees d'accions 
 
 - Els preus i comptes surten de Yahoo Finance, que no és una API oficial i pot canviar o limitar peticions. Tot l'accés és a `src/Core/YahooData.cs`.
 - Les idees es desen a `%LocalAppData%\TradingHelper\idees.json` i les gràfiques a la subcarpeta `grafiques`, només al teu ordinador.
+- InvestingPro: el Fair Value i la nota de salut s'apunten a mà (pestanya Empresa) i es desen a `investing.json`. El programa no llegeix res del web d'Investing.com, que no permet extreure'n dades automàticament.
 - Seguiment dels plans: si un mateix dia es toquen l'stop i l'objectiu, compta l'stop. El dia del missatge no compta.
 - L'índex de comparació és l'ETF SPY (S&P 500) per a accions dels EUA i EXSA.DE (STOXX Europe 600) per a símbols amb borsa, com SAN.MC. No es converteixen divises.
 - La llista del S&P 500 ve de github.com/datasets/s-and-p-500-companies. Només inclou les empreses que hi són avui, i això fa que el passat sembli millor del que va ser.

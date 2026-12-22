@@ -48,7 +48,7 @@ public class UiTests
         await session.Dispatch(async () =>
         {
             var file = Path.Combine(Directory.CreateTempSubdirectory().FullName, "idees.json");
-            var main = new MainViewModel(new FakeData(), new IdeaStore(file));
+            var main = new MainViewModel(new FakeData(), new IdeaStore(file), new InvestingNotes(Path.Combine(Path.GetDirectoryName(file)!, "investing.json")));
             var window = new MainWindow { DataContext = main };
             window.Show();
             Shot("0-buit");
@@ -96,6 +96,17 @@ public class UiTests
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Equal(5, main.Company.Backtests.Count);
+            var investing = main.Company.Investing!;
+            investing.FairValue = "x";
+            investing.SaveCommand.Execute(null);
+            Assert.NotEmpty(investing.Error);
+            investing.FairValue = "600";
+            investing.Health = "Excel·lent";
+            investing.SaveCommand.Execute(null);
+            Assert.Contains("600,00", investing.Comparison);
+            main.Ideas.SelectedRow = null;
+            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
+            Assert.Equal(investing.Comparison, main.Ideas.Detail!.InvestingText);
             window.MouseMove(new Point(950, 340));
             Shot("3-empresa");
             main.Company.Symbol = "ZZZZ";

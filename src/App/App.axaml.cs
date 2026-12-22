@@ -17,7 +17,7 @@ public class App : Application
         {
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TradingHelper");
             var data = new YahooData(YahooData.CreateHttpClient(), Path.Combine(folder, "cache"));
-            var main = new MainViewModel(data, new IdeaStore(Path.Combine(folder, "idees.json")));
+            var main = new MainViewModel(data, new IdeaStore(Path.Combine(folder, "idees.json")), new InvestingNotes(Path.Combine(folder, "investing.json")));
             desktop.MainWindow = new MainWindow { DataContext = main };
             desktop.MainWindow.Opened += (_, _) => main.Ideas.RefreshCommand.Execute(null);
         }

@@ -29,7 +29,7 @@ public sealed record BacktestRow(BacktestResult Result)
     public int Trades => Result.Trades;
 }
 
-public partial class CompanyViewModel(IMarketData data) : ObservableObject
+public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : ObservableObject
 {
     private CancellationTokenSource? _running;
 
@@ -38,6 +38,7 @@ public partial class CompanyViewModel(IMarketData data) : ObservableObject
     [ObservableProperty] private bool _hasResult;
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _summary = "";
+    [ObservableProperty] private InvestingViewModel? _investing;
     [ObservableProperty] private string _backtestNote = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _priceChart = [];
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
@@ -84,6 +85,7 @@ public partial class CompanyViewModel(IMarketData data) : ObservableObject
         Title = $"{prices.Name} ({prices.Symbol})";
         Summary = $"Passa {report.Good} de {report.Known} comprovacions i en falla {report.Bad}. " +
                   $"Últim tancament: {bars[^1].Close.ToString("N2", Format.Catalan)} {prices.Currency}, {Format.Date(bars[^1].Date)}.";
+        Investing = new(notes, prices);
         Checks.Clear();
         foreach (var c in report.Checks) Checks.Add(new(c));
 

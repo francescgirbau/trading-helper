@@ -7,10 +7,10 @@ public partial class MainViewModel : ObservableObject
 {
     [ObservableProperty] private int _selectedTab;
 
-    public MainViewModel(IMarketData data, IdeaStore store)
+    public MainViewModel(IMarketData data, IdeaStore store, InvestingNotes notes)
     {
-        Company = new CompanyViewModel(data);
-        Ideas = new IdeasViewModel(data, store, OpenCompany);
+        Company = new CompanyViewModel(data, notes);
+        Ideas = new IdeasViewModel(data, store, notes, OpenCompany);
         Discover = new DiscoverViewModel(data, OpenCompany);
     }
 

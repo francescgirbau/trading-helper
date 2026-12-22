@@ -294,3 +294,22 @@ public class PlanTests
         Assert.Null(TradePlan.WeeklyEma(flat.Take(100).ToList(), 10));
     }
 }
+
+public class InvestingTests
+{
+    [Theory, InlineData("AVGO", "AVGO"), InlineData("SAN.MC", "Banco%20Santander"), InlineData("ASML.AS", "ASML")]
+    public void Search_page(string symbol, string query) =>
+        Assert.Equal("https://es.investing.com/search/?q=" + query, InvestingNotes.SearchPage(symbol).AbsoluteUri);
+
+    [Fact]
+    public void Notes_are_kept_and_can_be_removed()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "investing.json");
+        var note = new InvestingNote(440, "Bona", new(2026, 12, 22));
+        new InvestingNotes(path).Set("AVGO", note);
+        Assert.Equal(note, new InvestingNotes(path).Find("AVGO"));
+        Assert.Equal(0.1, note.Upside(400)!.Value, 12);
+        new InvestingNotes(path).Set("AVGO", new(null, "", new(2026, 12, 23)));
+        Assert.Null(new InvestingNotes(path).Find("AVGO"));
+    }
+}

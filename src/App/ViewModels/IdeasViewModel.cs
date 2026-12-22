@@ -81,6 +81,7 @@ public partial class IdeasViewModel : ObservableObject
 {
     private readonly IMarketData _data;
     private readonly IdeaStore _store;
+    private readonly InvestingNotes _notes;
     private readonly Action<string> _open;
     private readonly List<Idea> _ideas;
 
@@ -93,9 +94,9 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private IdeaRow? _selectedRow;
 
-    public IdeasViewModel(IMarketData data, IdeaStore store, Action<string> open)
+    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, Action<string> open)
     {
-        (_data, _store, _open) = (data, store, open);
+        (_data, _store, _notes, _open) = (data, store, notes, open);
         _ideas = store.Load();
         IsEmpty = _ideas.Count == 0;
     }
@@ -161,7 +162,7 @@ public partial class IdeasViewModel : ObservableObject
     /// <summary>En triar una idea s'obre el detall i, si no s'ha pogut avaluar, es diu per què.</summary>
     partial void OnSelectedRowChanged(IdeaRow? value)
     {
-        Detail = value is null ? null : new(value, _store, SaveAndRefresh);
+        Detail = value is null ? null : new(value, _store, _notes.Find(value.Symbol), SaveAndRefresh);
         if (value is not null) Message = value.Bars is null ? value.Status : "";
     }
 
