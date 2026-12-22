@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace TradingHelper.Core;
 
 /// <summary>Tancament diari. <c>Adjusted</c> ja té en compte dividends i splits.</summary>
@@ -51,6 +54,8 @@ public sealed class Idea
     public double? Target { get; set; }
     /// <summary>Nom del fitxer de la gràfica, dins de la carpeta de gràfiques.</summary>
     public string? Chart { get; set; }
+    /// <summary>Camps d'una versió més nova del programa: es conserven en desar encara que aquesta no els entengui.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 /// <summary>Error amb un missatge pensat per ensenyar-lo tal qual a l'usuari.</summary>

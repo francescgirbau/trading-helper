@@ -136,6 +136,7 @@
               <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AnalyzeCommand}"/></TextBox.KeyBindings>
             </TextBox>
             <Button Classes="accent" Content="Analitza" Command="{Binding AnalyzeCommand}"/>
+            <Button Name="InvestingButton" Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
           </StackPanel>
           <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,8" Text="{Binding Message}"/>
           <ScrollViewer IsVisible="{Binding HasResult}">
@@ -148,7 +149,7 @@
                     <Border Background="{StaticResource Panel}" CornerRadius="6" Padding="14,10" Margin="0,4,0,8">
                       <StackPanel Spacing="8">
                         <WrapPanel ItemSpacing="12" LineSpacing="8">
-                          <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+                          <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="InvestingPro"/>
                           <TextBlock VerticalAlignment="Center" Text="{Binding FairValueLabel}"/>
                           <TextBox Name="FairValueBox" Width="110" Text="{Binding FairValue}"/>
                           <TextBlock VerticalAlignment="Center" Text="Salut financera"/>

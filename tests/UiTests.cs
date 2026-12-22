@@ -51,7 +51,11 @@ public class UiTests
             var main = new MainViewModel(new FakeData(), new IdeaStore(file), new InvestingNotes(Path.Combine(Path.GetDirectoryName(file)!, "investing.json")));
             var window = new MainWindow { DataContext = main };
             window.Show();
+            Assert.Matches(@"^Trading Helper \d+\.\d+\.\d+$", window.Title);
             Shot("0-buit");
+            main.SelectedTab = 1;
+            Shot("6-empresa-buida");
+            main.SelectedTab = 0;
             var t = DateTime.Today;
             string When(int days) => t.AddDays(-days).ToString("dd'/'MM'/'yyyy", null) + " 15:41";
             main.Ideas.Pasted = $"Marc — {When(200)}\nCompro $NVDA i $AMD, crec que pujaran\nPau — {When(120)}\nPosaria un short a $TSLA\nMarc — {When(60)}\nSAN.MC sembla barata\nAnna — {When(40)}\n$ZZZZ to the moon, i també KO";

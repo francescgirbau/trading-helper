@@ -12,14 +12,21 @@ namespace TradingHelper.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => AvaloniaXamlLoader.Load(this);
+    public MainWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // La versió a la vista, per saber d'un cop d'ull si la finestra oberta és l'última.
+        Title = $"Trading Helper {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+    }
 
     private void OnIdeaDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(null);
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Discover.OpenCommand.Execute(null);
 
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { Tag: string symbol }) await Launcher.LaunchUriAsync(InvestingNotes.SearchPage(symbol));
+        if (sender is not Control { Tag: string text }) return;
+        var symbol = text.Trim().TrimStart('$').ToUpperInvariant();
+        await Launcher.LaunchUriAsync(symbol.Length == 0 ? new Uri("https://es.investing.com/pro") : InvestingNotes.SearchPage(symbol));
     }
 
     private async void OnPasteChart(object? sender, RoutedEventArgs e)

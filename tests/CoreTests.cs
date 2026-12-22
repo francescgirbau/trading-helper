@@ -313,3 +313,17 @@ public class InvestingTests
         Assert.Null(new InvestingNotes(path).Find("AVGO"));
     }
 }
+
+public class StoreTests
+{
+    [Fact]
+    public void Fields_from_a_newer_version_survive_saving()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "idees.json");
+        File.WriteAllText(path, """[{"Id":"7f0c1a52-0000-4000-8000-000000000001","Symbol":"AVGO","Date":"2026-12-22","Entry":352,"Futur":{"a":1}}]""");
+        var store = new IdeaStore(path);
+        store.Save(store.Load());
+        Assert.Equal(352, store.Load()[0].Entry);
+        Assert.Contains("Futur", File.ReadAllText(path));
+    }
+}
