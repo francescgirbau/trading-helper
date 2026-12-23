@@ -128,6 +128,7 @@
                             <TextBlock TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" Text="{Binding Text}"/>
                             <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanText}"/>
                             <TextBlock Classes="muted" Text="{Binding EmaText}"/>
+                            <TextBlock Classes="muted" Text="{Binding DailyText}"/>
                             <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,Auto">
                               <TextBlock Text="Entrada"/><TextBox Grid.Row="1" Text="{Binding Entry}"/>
@@ -205,7 +206,10 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <StackPanel Grid.Column="2">
-                  <TextBlock Classes="h2" Text="100 € invertits al principi, amb dividends"/>
+                  <TextBlock Classes="h2" Text="Preu i mitjanes de sessions, últim any"/>
+                  <v:LineChart Height="320" Decimals="2" Series="{Binding AveragesChart}"/>
+                  <TextBlock Classes="muted" Text="EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>
                   <TextBlock Classes="muted" Text="{Binding BacktestNote}"/>

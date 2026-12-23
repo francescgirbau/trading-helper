@@ -103,6 +103,8 @@ public class UiTests
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Equal(5, main.Company.Backtests.Count);
+            Assert.Equal(["NVDA", "EMA 21", "SMA 50", "SMA 200"], main.Company.AveragesChart.Select(s => s.Name));
+            Assert.All(main.Company.AveragesChart, s => Assert.Equal(main.Company.AveragesChart[0].Points.Count, s.Points.Count));
             var investing = main.Company.Investing!;
             investing.FairValue = "x";
             investing.SaveCommand.Execute(null);

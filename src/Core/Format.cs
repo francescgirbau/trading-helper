@@ -12,8 +12,9 @@ public static class Format
     public static string Date(DateOnly d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
     private static readonly string[] Months = ["gen.", "febr.", "març", "abr.", "maig", "juny", "jul.", "ag.", "set.", "oct.", "nov.", "des."];
+    public static string Month(DateOnly d) => Months[d.Month - 1];
     /// <summary>Amb el mes en lletres, perquè es vegi si el dia i el mes s'han llegit bé.</summary>
-    public static string LongDate(DateOnly d) => $"{d.Day} {Months[d.Month - 1]} {d.Year}";
+    public static string LongDate(DateOnly d) => $"{d.Day} {Month(d)} {d.Year}";
 
     private static CultureInfo CreateCulture()
     {

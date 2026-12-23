@@ -17,9 +17,9 @@ public static class Backtester
     [
         new("Comprar i mantenir", "Compres el primer dia i no toques res. És el llistó que han de superar les altres.",
             bars => Enumerable.Repeat(true, bars.Count).ToArray()),
-        new("Mitjana de 200 sessions", "Tens l'acció només mentre el preu és per sobre de la seva mitjana de 200 sessions.",
+        new("SMA de 200 sessions", "Tens l'acció només mentre el preu és per sobre de la seva mitjana simple de 200 sessions.",
             bars => Each(bars, i => bars[i].Adjusted > Indicators.Average(bars, i, 200))),
-        new("Creuament 50/200", "Tens l'acció mentre la mitjana de 50 sessions és per sobre de la de 200.",
+        new("Creuament SMA 50/200", "Tens l'acció mentre la mitjana simple de 50 sessions és per sobre de la de 200.",
             bars => Each(bars, i => Indicators.Average(bars, i, 50) > Indicators.Average(bars, i, 200))),
         new("Momentum de 12 mesos", "Tens l'acció només si val més que fa un any.",
             bars => Each(bars, i => i >= 252 && bars[i].Adjusted > bars[i - 252].Adjusted)),

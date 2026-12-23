@@ -42,6 +42,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     [ObservableProperty] private InvestingViewModel? _investing;
     [ObservableProperty] private string _backtestNote = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _priceChart = [];
+    [ObservableProperty] private IReadOnlyList<ChartSeries> _averagesChart = [];
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
 
@@ -96,6 +97,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
         var series = new List<ChartSeries> { Rebased(prices.Symbol, bars, from, 0) };
         if (index is not null) series.Add(Rebased(Benchmarks.NameOf(benchmark), index.Bars, from, 1));
         PriceChart = series;
+        AveragesChart = Averages(prices.Symbol, bars);
 
         Backtests.Clear();
         if (Backtester.HasEnoughData(bars))
@@ -122,6 +124,21 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     }
 
     private static List<ChartPoint> Curve(BacktestResult r) => r.Curve.Select(p => new ChartPoint(p.Date, p.Value * 100)).ToList();
+
+    /// <summary>L'últim any de preus amb les mitjanes, que es calculen amb tota la història.</summary>
+    private static List<ChartSeries> Averages(string symbol, IReadOnlyList<Bar> bars)
+    {
+        var from = bars[^1].Date.AddYears(-1);
+        var start = bars.TakeWhile(b => b.Date < from).Count();
+        var chart = new List<ChartSeries> { new(symbol, bars.Skip(start).Select(b => new ChartPoint(b.Date, b.Close)).ToList(), 0) };
+        foreach (var average in MovingAverage.Daily(bars))
+        {
+            var points = Enumerable.Range(start, bars.Count - start).Where(i => average.Values[i] is not null)
+                .Select(i => new ChartPoint(bars[i].Date, average.Values[i]!.Value)).ToList();
+            chart.Add(new(average.Name, points, chart.Count));
+        }
+        return chart;
+    }
 
     private static ChartSeries Rebased(string name, IReadOnlyList<Bar> bars, DateOnly from, int slot)
     {
