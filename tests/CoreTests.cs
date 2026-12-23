@@ -141,7 +141,7 @@ public class YahooTests
 {
     internal const string Prices = """
     {"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","gmtoffset":-18000,"longName":"Apple Inc."},
-    "timestamp":[1767364200,1767623400,1767709800,1767733200],"indicators":{"quote":[{"close":[100.0,null,110.0,111.0]}],"adjclose":[{"adjclose":[99.0,null,109.0,110.0]}]}}],"error":null}}
+    "timestamp":[1767364200,1767623400,1767709800,1767733200],"indicators":{"quote":[{"open":[98.0,null,112.0,112.0],"close":[100.0,null,110.0,111.0],"volume":[1500,null,1000,2000]}],"adjclose":[{"adjclose":[99.0,null,109.0,110.0]}]}}],"error":null}}
     """;
 
     [Fact]
@@ -149,7 +149,7 @@ public class YahooTests
     {
         var p = YahooData.ParsePrices("AAPL", Prices);
         Assert.Equal("Apple Inc.", p.Name);
-        Assert.Equal([new Bar(new(2026, 1, 2), 100, 99), new Bar(new(2026, 1, 6), 111, 110)], p.Bars);
+        Assert.Equal([new Bar(new(2026, 1, 2), 100, 99, 100, 98, 98, 1500), new Bar(new(2026, 1, 6), 111, 110, 112, 111, 112, 2000)], p.Bars);
     }
 
     [Fact]

@@ -3,12 +3,13 @@ using System.Text.Json.Serialization;
 
 namespace TradingHelper.Core;
 
-/// <summary>Tancament diari. <c>Adjusted</c> ja té en compte dividends i splits.</summary>
-public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, double High = 0, double Low = 0)
+/// <summary>Preus d'un dia. <c>Adjusted</c> és el tancament que ja té en compte dividends i splits; els altres, només splits.</summary>
+public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, double High = 0, double Low = 0, double Open = 0, double Volume = 0)
 {
-    // Si falta el màxim o el mínim del dia, val el tancament.
-    public double High { get; init; } = High > 0 ? Math.Max(High, Close) : Close;
-    public double Low { get; init; } = Low > 0 ? Math.Min(Low, Close) : Close;
+    // Si falta l'obertura, el màxim o el mínim del dia, val el tancament.
+    public double Open { get; init; } = Open > 0 ? Open : Close;
+    public double High { get; init; } = High > 0 ? Math.Max(High, Math.Max(Open, Close)) : Math.Max(Open, Close);
+    public double Low { get; init; } = Low > 0 ? Math.Min(Low, Open > 0 ? Math.Min(Open, Close) : Close) : Open > 0 ? Math.Min(Open, Close) : Close;
 }
 
 public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars);

@@ -204,11 +204,14 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="h2" TextWrapping="Wrap" Text="Preu, mitjanes, suports i resistències, últim any"/>
-            <v:LineChart Height="300" Decimals="2" Series="{Binding AveragesChart}" Levels="{Binding Levels}"/>
+            <DockPanel>
+              <ComboBox DockPanel.Dock="Right" MinHeight="44" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding RangeIndex}"/>
+              <TextBlock Classes="h2" VerticalAlignment="Center" TextWrapping="Wrap" Text="Preu, volum, suports i resistències"/>
+            </DockPanel>
+            <v:CandleChart Height="420" Data="{Binding Candles}"/>
             <TextBlock TextWrapping="Wrap" Text="{Binding LevelsText}"/>
             <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-            <TextBlock Classes="muted" Text="EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+            <TextBlock Classes="muted" Text="Cada vela és un dia: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
             <TextBlock Classes="h2" TextWrapping="Wrap" Text="100 € invertits al principi, amb dividends"/>
             <v:LineChart Height="260" Series="{Binding PriceChart}"/>
             <TextBlock Classes="h2" TextWrapping="Wrap" Text="Prova amb dades històriques"/>

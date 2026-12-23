@@ -83,7 +83,7 @@ public sealed class YahooData : IMarketData
                 // Els dies sense negociació arriben com a null.
                 if (Number(closes[i]) is not { } close || Number(adjusted[i]) is not { } adj || close <= 0 || adj <= 0) continue;
                 var date = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(stamps[i].GetInt64() + offset).UtcDateTime);
-                var bar = new Bar(date, close, adj, At("high", i), At("low", i));
+                var bar = new Bar(date, close, adj, At("high", i), At("low", i), At("open", i), At("volume", i));
                 // La sessió en curs pot venir repetida: ens quedem amb l'última.
                 if (bars.Count > 0 && bars[^1].Date == date) bars[^1] = bar; else bars.Add(bar);
             }

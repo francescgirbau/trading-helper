@@ -32,6 +32,7 @@ public class App : Application
                     if (shared is null)
                     {
                         shared = CreateMain();
+                        shared.Company.RangeIndex = 0; // en una pantalla estreta, amb més mesos les veles queden massa primes
                         Start(shared);
                     }
                     return new MobileView { DataContext = shared };
