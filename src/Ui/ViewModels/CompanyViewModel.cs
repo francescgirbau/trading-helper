@@ -30,7 +30,7 @@ public sealed record BacktestRow(BacktestResult Result)
     public int Trades => Result.Trades;
 }
 
-public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : ObservableObject
+public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Func<string, IReadOnlyList<Bar>, IReadOnlyList<SharedIdea>>? ideasAbout = null) : ObservableObject
 {
     private CancellationTokenSource? _running;
 
@@ -43,6 +43,8 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     [ObservableProperty] private string _backtestNote = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _priceChart = [];
     [ObservableProperty] private CandleData? _candles;
+    /// <summary>Les idees desades sobre aquesta empresa.</summary>
+    [ObservableProperty] private IReadOnlyList<SharedIdea> _sharedIdeas = [];
     /// <summary>Posició a <see cref="Ranges"/>.</summary>
     [ObservableProperty] private int _rangeIndex = 1;
     [ObservableProperty] private string _levelsText = "";
@@ -101,7 +103,9 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
         if (index is not null) series.Add(Rebased(Benchmarks.NameOf(benchmark), index.Bars, from, 1));
         PriceChart = series;
         var levels = PriceLevels.Find(bars);
-        Candles = new(bars, MovingAverage.Daily(bars), levels, Sessions[RangeIndex]);
+        SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
+        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
+        Candles = new(bars, MovingAverage.Daily(bars), levels, Sessions[RangeIndex], watched);
         LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
 
         Backtests.Clear();

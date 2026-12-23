@@ -6,8 +6,9 @@ using TradingHelper.Core;
 
 namespace TradingHelper.App.Views;
 
+/// <param name="Watched">Nivells de les idees per vigilar.</param>
 /// <param name="Bars">Tota la història. El gràfic n'ensenya les últimes <paramref name="Sessions"/>.</param>
-public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions);
+public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions, IReadOnlyList<double> Watched);
 
 /// <summary>Veles japoneses amb mitjanes, suports i resistències i, a sota, el volum. Amb el ratolí o el dit a sobre, ensenya els valors del dia.</summary>
 public sealed class CandleChart : Control
@@ -119,6 +120,16 @@ public sealed class CandleChart : Control
                 DrawAverage(g, data.Averages[a].Values, first, X, Y, AverageColors[a % AverageColors.Length]);
 
         DrawLevelNames(g, visible, Y, top, h);
+        foreach (var level in data.Watched.Where(l => l >= min && l <= max))
+        {
+            // Al costat dels noms dels suports i les resistències, i lluny de les últimes veles, que són les que importen.
+            g.DrawLine(new Pen(LineChart.Ink, 1.5), new Point(Left, Y(level)), new Point(Left + w, Y(level)));
+            var t = LineChart.Text($"{(Bounds.Width < 520 ? "Vigilar" : "A vigilar")} {Price(level)}", LineChart.Ink, 11.5);
+            var x = Left + (Bounds.Width < 520 ? 75 : 145);
+            var at = Math.Clamp(Y(level) - t.Height - 3, top, top + h - t.Height);
+            g.FillRectangle(LabelBack, new Rect(x - 4, at - 1, t.Width + 8, t.Height + 2), 3);
+            g.DrawText(t, new Point(x, at));
+        }
         if (pointed is { } p)
         {
             g.DrawLine(LineChart.Cross, new Point(X(p), top), new Point(X(p), top + area));
@@ -133,7 +144,7 @@ public sealed class CandleChart : Control
         for (var i = first; i < data.Bars.Count; i++) (low, high) = (Math.Min(low, data.Bars[i].Low), Math.Max(high, data.Bars[i].High));
         var span = Math.Max(high - low, high * 0.01);
         double min = low, max = high;
-        foreach (var v in data.Levels.SelectMany(l => new[] { l.Low, l.High }).Concat(data.Averages.SelectMany(a => a.Values.Skip(first).OfType<double>())))
+        foreach (var v in data.Levels.SelectMany(l => new[] { l.Low, l.High }).Concat(data.Watched).Concat(data.Averages.SelectMany(a => a.Values.Skip(first).OfType<double>())))
         {
             if (v < min && v > low - span * 0.35) min = v;
             if (v > max && v < high + span * 0.35) max = v;

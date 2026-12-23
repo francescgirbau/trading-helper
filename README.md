@@ -2,8 +2,8 @@
 
 Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees d'accions i descobrir-ne de pròpies.
 
-- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia.
-- **Empresa**: nou comprovacions explicades (creixement, deute, valoració…) i cinc estratègies provades amb fins a deu anys de preus.
+- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa.
+- **Empresa**: veles japoneses amb volum, mitjanes, suports i resistències, les idees desades sobre l'empresa amb la seva gràfica, nou comprovacions explicades (creixement, deute, valoració…) i cinc estratègies provades amb fins a deu anys de preus.
 - **Descobrir**: aplica les mateixes comprovacions a tot un sector del S&P 500 o a empreses espanyoles grans.
 
 ## Carpetes
@@ -49,6 +49,8 @@ El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, 
 ## Coses a saber
 
 - Els preus i comptes surten de Yahoo Finance, que no és una API oficial i pot canviar o limitar peticions. Tot l'accés és a `src/Core/YahooData.cs`.
+- Els preus es desen a la carpeta `cache` de cada aparell. Amb la borsa tancada no es tornen a demanar i, amb la borsa oberta, com a molt un cop per hora i només l'últim mes. Es baixa tota la història si hi ha hagut un dividend o un split, si falten dies o un cop al mes. Els comptes es guarden 3 dies. Sense connexió es fa servir el que hi ha desat, i el programa ho diu.
+- Idees per vigilar: compta el preu de tancament, no si el toca durant el dia. El programa només ho mira quan és obert o es prem «Actualitza».
 - Les idees es desen a `%LocalAppData%\TradingHelper\idees.json` i les gràfiques a la subcarpeta `grafiques`, només al teu ordinador.
 - InvestingPro: el Fair Value i la nota de salut s'apunten a mà (pestanya Empresa) i es desen a `investing.json`. El programa no llegeix res del web d'Investing.com, que no permet extreure'n dades automàticament.
 - Seguiment dels plans: si un mateix dia es toquen l'stop i l'objectiu, compta l'stop. El dia del missatge no compta.

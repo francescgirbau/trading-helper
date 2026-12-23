@@ -222,6 +222,32 @@ public class YahooTests
     }
 
     [Fact]
+    public void Watch_idea_waits_for_a_close_beyond_the_level()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        Bar B(int i, double high, double close, double volume) => new(day.AddDays(i), close, close, high, close - 1, close, volume);
+        var before = Enumerable.Range(-60, 60).Select(i => B(i, 171, 170, 100)).ToList();
+        PlanResult Follow(double? level, params Bar[] after) =>
+            TradePlan.Follow(new Idea { Symbol = "X", Date = day, Direction = Direction.Watch, Entry = level }, [.. before, .. after]);
+
+        Assert.Equal(PlanState.NeedsLevel, Follow(null, B(0, 180, 178, 100)).State);
+        Assert.Equal(PlanState.Watching, Follow(175).State);
+        Assert.Equal(PlanState.Watching, Follow(175, B(0, 179, 174, 100)).State); // l'ha tocat, però no hi ha tancat
+        Assert.Equal(new LevelCross(day, true, 2, true, true), Follow(175, B(0, 179, 178, 200)).Cross);
+        Assert.Equal(new LevelCross(day.AddDays(1), true, 3, false, false), Follow(175, B(0, 174, 173, 100), B(1, 179, 178, 300), B(2, 176, 172, 100)).Cross);
+        Assert.Equal(new LevelCross(day, false, 1, true, true), Follow(165, B(0, 170, 160, 100)).Cross);
+        Assert.Null(IdeaTracker.Evaluate(new Idea { Symbol = "X", Date = day.AddDays(-10), Direction = Direction.Watch, Entry = 165 }, before, before));
+    }
+
+    [Theory]
+    [InlineData("$SHOP ¡Interesante punto a vigilar de entrada, pero falta ruptura al alza del nivel para confirmacíon!", Direction.Watch)]
+    [InlineData("$SHOP on my watchlist", Direction.Watch)]
+    [InlineData("Compro $SHOP, cal vigilar el volum", Direction.Bullish)]
+    [InlineData("$SHOP short, a vigilar", Direction.Bearish)]
+    public void Recognizes_watch_ideas(string text, Direction expected) =>
+        Assert.Equal(expected, MessageParser.Parse(text, new(2026, 12, 23), new(2026, 12, 23), new HashSet<string>()).Single().Direction);
+
+    [Fact]
     public async Task Asks_only_for_recent_days_and_keeps_the_rest()
     {
         var (web, clock, yahoo) = Fake(hour: 16);

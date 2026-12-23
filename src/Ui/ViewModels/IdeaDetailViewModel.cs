@@ -14,6 +14,7 @@ public partial class IdeaDetailViewModel : ObservableObject
     private readonly Func<Task> _changed;
 
     [ObservableProperty] private string _author;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWatch), nameof(EntryLabel))] private int _directionIndex;
     [ObservableProperty] private string _entry;
     [ObservableProperty] private string _stop;
     [ObservableProperty] private string _target;
@@ -27,11 +28,13 @@ public partial class IdeaDetailViewModel : ObservableObject
         var idea = row.Idea;
         _author = idea.Author;
         (_entry, _stop, _target) = (Show(idea.Entry), Show(idea.Stop), Show(idea.Target));
-        if (store.ChartPath(idea) is { } path && File.Exists(path))
-            try { _chart = new Bitmap(path); }
-            catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { _error = "No puc obrir la gràfica desada."; }
+        _directionIndex = (int)idea.Direction;
+        _chart = store.LoadChart(idea);
+        if (_chart is null && store.ChartPath(idea) is { } path && File.Exists(path)) _error = "No puc obrir la gràfica desada.";
     }
 
+    public bool IsWatch => DirectionIndex == (int)Direction.Watch;
+    public string EntryLabel => IsWatch ? "Nivell" : "Entrada";
     public string Symbol => _row.Symbol;
     public string InvestingText { get; }
     public string Title => $"{_row.Symbol} · {_row.Direction.ToLowerInvariant()} · {_row.DateText}";
@@ -63,10 +66,10 @@ public partial class IdeaDetailViewModel : ObservableObject
             Error = "Els preus han de ser números, per exemple 351,50.";
             return;
         }
-        if (TradePlan.Validate(_row.Idea.Direction, entry, stop, target) is { } problem) { Error = problem; return; }
+        if (TradePlan.Validate((Direction)DirectionIndex, entry, stop, target) is { } problem) { Error = problem; return; }
         Error = "";
         var idea = _row.Idea;
-        (idea.Author, idea.Entry, idea.Stop, idea.Target) = (Author.Trim(), entry, stop, target);
+        (idea.Author, idea.Direction, idea.Entry, idea.Stop, idea.Target) = (Author.Trim(), (Direction)DirectionIndex, entry, stop, target);
         idea.Touch();
         await _changed();
     }

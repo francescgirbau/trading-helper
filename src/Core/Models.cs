@@ -47,7 +47,8 @@ public sealed record Fundamentals(
     }
 }
 
-public enum Direction { Bullish, Bearish }
+/// <summary><c>Watch</c>: encara no diu si pujarà o baixarà, sinó que cal vigilar si el preu passa un nivell.</summary>
+public enum Direction { Bullish, Bearish, Watch }
 
 public sealed class Idea
 {
@@ -57,6 +58,7 @@ public sealed class Idea
     public DateOnly Date { get; set; }
     public Direction Direction { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>Preu d'entrada o, si la idea és per vigilar, el nivell que ha de passar.</summary>
     public double? Entry { get; set; }
     public double? Stop { get; set; }
     public double? Target { get; set; }

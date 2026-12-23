@@ -31,6 +31,10 @@ public static partial class MessageParser
     [GeneratedRegex(@"\b(long|buy|buying|bullish|calls?|comprar|compro|compra|llargs?|largos?|alcista|undervalued|infravalorada)\b", RegexOptions.IgnoreCase)]
     private static partial Regex BullishWords();
 
+    // «Punto a vigilar», «falta ruptura»: encara no és una idea de compra ni de venda.
+    [GeneratedRegex(@"\b(vigil\w+|watch|watching|watchlist|falta (la )?(ruptura|confirmaci\w+))\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WatchWords();
+
     public static IReadOnlyList<FoundIdea> Parse(string text, DateOnly defaultDate, DateOnly today, IReadOnlySet<string> knownSymbols, bool monthFirst = false, string defaultAuthor = "")
     {
         var found = new List<FoundIdea>();
@@ -59,7 +63,8 @@ public static partial class MessageParser
             body.Clear();
             if (message.Length == 0) return;
             // Només és baixista si ho diu clarament i no hi ha també paraules alcistes; l'usuari ho pot canviar.
-            var direction = BearishWords().IsMatch(message) && !BullishWords().IsMatch(message) ? Direction.Bearish : Direction.Bullish;
+            var (up, down) = (BullishWords().IsMatch(message), BearishWords().IsMatch(message));
+            var direction = !up && !down && WatchWords().IsMatch(message) ? Direction.Watch : down && !up ? Direction.Bearish : Direction.Bullish;
             foreach (var (symbol, certain) in Symbols(message, knownSymbols))
                 if (!found.Any(f => f.Symbol == symbol && f.Author == author && f.Date == date))
                     found.Add(new FoundIdea(symbol, author, date, direction, message, certain));

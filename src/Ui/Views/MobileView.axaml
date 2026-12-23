@@ -58,6 +58,9 @@
               </StackPanel>
             </Expander>
             <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Border Background="#E3EEFC" BorderBrush="#257DE0" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" IsVisible="{Binding Alerts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
+            </Border>
             <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" Text="Encara no hi ha cap idea. Afegeix-ne una i et diré si hauria guanyat més que comprar l'índex."/>
             <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Background="Transparent" Padding="0">
               <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="Transparent"/></Style></ListBox.Styles>
@@ -120,21 +123,22 @@
                     <TextBlock Classes="muted" Text="{Binding DailyText}"/>
                     <TextBlock Classes="muted" Text="{Binding LevelsText}"/>
                     <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <StackPanel><TextBlock Text="Idea"/><ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}"/></StackPanel>
                     <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto">
-                      <TextBlock Text="Entrada"/><TextBox Grid.Row="1" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/>
-                      <TextBlock Grid.Column="2" Text="Stop"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}" TextInputOptions.ContentType="Number"/>
-                      <TextBlock Grid.Column="4" Text="Objectiu"/><TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Target}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Text="{Binding EntryLabel}"/><TextBox Grid.Row="1" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Grid.Column="2" Text="Stop" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="2" IsVisible="{Binding !IsWatch}" Text="{Binding Stop}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Grid.Column="4" Text="Objectiu" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="4" IsVisible="{Binding !IsWatch}" Text="{Binding Target}" TextInputOptions.ContentType="Number"/>
                     </Grid>
                     <StackPanel><TextBlock Text="Qui"/><TextBox Text="{Binding Author}"/></StackPanel>
                     <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
-                      <Button Classes="accent" Content="Desa el pla" Command="{Binding SaveCommand}"/>
-                      <Button Content="Entrada a 10 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
-                      <Button Content="Entrada a 21 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
+                      <Button Classes="accent" Content="Desa els canvis" Command="{Binding SaveCommand}"/>
+                      <Button Content="Entrada a 10 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
+                      <Button Content="Entrada a 21 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
                       <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
                     </WrapPanel>
                     <TextBlock Classes="h2" Margin="0,8,0,0" Text="Gràfica"/>
-                    <Image Source="{Binding Chart}" Stretch="Uniform" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Chart}" Stretch="Uniform" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
                       <Button Content="Tria una imatge" Click="OnPickChart"/>
                       <Button Content="Enganxa la gràfica" Click="OnPasteChart"/>
@@ -188,6 +192,20 @@
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
+            <ItemsControl ItemsSource="{Binding SharedIdeas}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SharedIdea">
+                  <Border Classes="card">
+                    <StackPanel Spacing="6">
+                      <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding Title}"/>
+                      <Image RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Uniform" Source="{Binding Chart}" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                      <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
+                      <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanDetail}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <ItemsControl ItemsSource="{Binding Checks}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CheckRow">

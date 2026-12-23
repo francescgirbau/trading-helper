@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using TradingHelper.App.Views;
 using TradingHelper.Core;
 
@@ -10,10 +11,10 @@ namespace TradingHelper.App.ViewModels;
 
 public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
 {
-    public static string[] Directions { get; } = ["Pujarà", "Baixarà"];
+    public static string[] Directions { get; } = ["Pujarà", "Baixarà", "A vigilar"]; // en el mateix ordre que Direction
 
     [ObservableProperty] private bool _selected = found.Certain;
-    [ObservableProperty] private int _directionIndex = found.Direction == Direction.Bullish ? 0 : 1;
+    [ObservableProperty] private int _directionIndex = (int)found.Direction;
 
     public string Symbol => found.Symbol;
     public string Detail => $"{(found.Author.Length > 0 ? found.Author : "Sense autor")} · {Format.LongDate(found.Date)}{(found.Certain ? "" : " · potser no és una acció")}";
@@ -22,28 +23,42 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
     public Idea ToIdea() => new()
     {
         Symbol = found.Symbol, Author = found.Author, Date = found.Date, Text = found.Text,
-        Direction = DirectionIndex == 0 ? Direction.Bullish : Direction.Bearish,
+        Direction = (Direction)DirectionIndex,
     };
 }
 
 public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null)
 {
     public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
-    public string ResultText => Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
+    public string ResultText => Idea.Direction == Core.Direction.Watch && Bars is not null ? PlanDetail : Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
 
     /// <summary>El color de la targeta al mòbil: com va la idea o, si té pla, com va el pla.</summary>
     public IBrush Stripe => (Plan is { State: not PlanState.None } ? Plan.State is PlanState.NeedsEntry or PlanState.Waiting ? null : Plan.Return : Outcome?.Edge) switch
     {
+        _ when Plan?.Cross is { } c => c.Holds ? Crossed : Waiting,
         > 0 => Tone.Good,
         < 0 => Tone.Bad,
-        _ => Plan?.State is PlanState.NeedsEntry or PlanState.Waiting ? Waiting : Neutral,
+        _ => Plan?.State is PlanState.NeedsEntry or PlanState.Waiting or PlanState.NeedsLevel or PlanState.Watching ? Waiting : Neutral,
     };
-    private static readonly IBrush Waiting = Brush.Parse("#E0A100"), Neutral = Brush.Parse("#9DB2D3");
+    private static readonly IBrush Waiting = Brush.Parse("#E0A100"), Neutral = Brush.Parse("#9DB2D3"), Crossed = Brush.Parse("#257DE0");
+
+    private string Level => Idea.Entry!.Value.ToString("N2", Format.Catalan);
+    /// <summary>Distància de l'últim preu al nivell.</summary>
+    private string FromLevel => Format.Percent(Bars![^1].Close / Idea.Entry!.Value - 1);
+
+    /// <summary>L'avís per a la part de dalt de la llista, mentre el preu segueixi a l'altra banda del nivell.</summary>
+    public string? Alert => Plan?.Cross is { Holds: true } c
+        ? c.IsLastBar ? $"{Symbol} és {Side(c)} de {Level} amb l'últim preu, del {Format.Date(c.Date)}." : $"{Symbol} va tancar {Side(c)} de {Level} el {Format.Date(c.Date)} i s'hi manté."
+        : null;
+    private static string Side(LevelCross c) => c.Up ? "per sobre" : "per sota";
 
     public string PlanText => Plan?.State switch
     {
         PlanState.NeedsEntry => "Falta l'entrada",
         PlanState.Waiting => "Esperant preu",
+        PlanState.NeedsLevel => "Falta el nivell",
+        PlanState.Watching => $"Vigilant {Level}",
+        PlanState.Crossed => !Plan.Cross!.Holds ? "Ha tornat enrere" : Plan.Cross.Up ? $"▲ Ha passat {Level}" : $"▼ Ha passat {Level}",
         PlanState.Open => $"Oberta {Format.Percent(Plan.Return)}",
         PlanState.TargetHit => $"Objectiu {Format.Percent(Plan.Return)}",
         PlanState.StopHit => $"Stop {Format.Percent(Plan.Return)}",
@@ -58,20 +73,31 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
             {
                 PlanState.NeedsEntry => "El missatge parla d'esperar un preu. Posa-hi l'entrada i, si n'hi ha, l'stop i l'objectiu, i en faré el seguiment.",
                 PlanState.Waiting => $"Encara no s'ha tocat l'entrada; ara el preu és a {Format.Percent(Bars![^1].Close / Idea.Entry!.Value - 1)} d'aquest nivell.",
+                PlanState.NeedsLevel => "Posa-hi el nivell que cal vigilar i t'avisaré quan el preu hi tanqui a l'altra banda.",
+                PlanState.Watching => $"Encara no ha passat el nivell; ara el preu és a {FromLevel} d'aquest nivell.",
+                PlanState.Crossed => CrossDetail(Plan.Cross!),
                 PlanState.Open => $"Hi hauries entrat el {Format.Date(Plan.Entered!.Value)} i ara tindries {Format.Percent(Plan.Return)}.",
                 PlanState.TargetHit => $"Entrada el {Format.Date(Plan.Entered!.Value)} i objectiu el {Format.Date(Plan.Exited!.Value)}: {Format.Percent(Plan.Return)}.",
                 PlanState.StopHit => $"Entrada el {Format.Date(Plan.Entered!.Value)} i stop el {Format.Date(Plan.Exited!.Value)}: {Format.Percent(Plan.Return)}.",
                 _ => "Sense pla: compto que compres al tancament de l'endemà.",
             };
-            return TradePlan.RewardToRisk(Idea) is { } r ? $"{text} Pots guanyar {Format.Number(r)} € per cada euro que arrisques." : text;
+            return Idea.Direction != Core.Direction.Watch && TradePlan.RewardToRisk(Idea) is { } r ? $"{text} Pots guanyar {Format.Number(r)} € per cada euro que arrisques." : text;
         }
+    }
+
+    private string CrossDetail(LevelCross c)
+    {
+        var text = c.IsLastBar ? $"L'últim preu, del {Format.Date(c.Date)}, és {Side(c)} del nivell" : $"Va tancar {Side(c)} del nivell el {Format.Date(c.Date)}";
+        if (c.VolumeRatio is { } v) text += $", amb {Format.Number(v)} vegades el volum normal";
+        text += c.Holds ? $". Ara és a {FromLevel} del nivell." : $", però ha tornat enrere: ara és a {FromLevel} del nivell.";
+        return c.IsLastBar ? text + " Si la sessió encara és oberta, el preu i el volum poden canviar." : text;
     }
 
     public string Symbol => Idea.Symbol;
     public string Author => Idea.Author;
     public DateOnly Date => Idea.Date;
     public string DateText => Format.Date(Idea.Date);
-    public string Direction => Idea.Direction == Core.Direction.Bullish ? "Pujarà" : "Baixarà";
+    public string Direction => FoundIdeaViewModel.Directions[(int)Idea.Direction];
     public double? Stock => Outcome?.Stock;
     public double? Edge => Outcome?.Edge;
     public string StockText => Format.Percent(Outcome?.Stock);
@@ -79,6 +105,25 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
     public string EdgeText => Format.Percent(Outcome?.Edge);
     public string MonthText => Format.Percent(Outcome?.EdgeAfterMonth);
     public string QuarterText => Format.Percent(Outcome?.EdgeAfterQuarter);
+}
+
+/// <summary>Una idea tal com es veu a la pantalla de l'empresa.</summary>
+public sealed record SharedIdea(IdeaRow Row, Bitmap? Chart)
+{
+    public string Title => $"{(Row.Author.Length > 0 ? Row.Author : "Sense autor")} · {Row.Direction.ToLowerInvariant()} · {Row.DateText}";
+    public string Text => Row.Idea.Text;
+    public string PlanDetail => Row.PlanDetail;
+}
+
+internal static class Charts
+{
+    /// <summary>Null si no en té o si el fitxer no es pot obrir.</summary>
+    public static Bitmap? LoadChart(this IdeaStore store, Idea idea)
+    {
+        if (store.ChartPath(idea) is not { } path || !File.Exists(path)) return null;
+        try { return new Bitmap(path); }
+        catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { return null; }
+    }
 }
 
 public sealed record AuthorRow(AuthorRecord Record)
@@ -105,6 +150,8 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private IdeaDetailViewModel? _detail;
     [ObservableProperty] private DateTime? _defaultDate = DateTime.Today;
     [ObservableProperty] private string _message = "";
+    /// <summary>Les idees per vigilar que ja han passat el nivell.</summary>
+    [ObservableProperty] private string _alerts = "";
     [ObservableProperty] private bool _hasFound;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private string _syncCode = "";
@@ -169,6 +216,7 @@ public partial class IdeasViewModel : ObservableObject
         Authors.Clear();
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
         SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
+        Alerts = string.Join("\n", rows.Select(r => r.Alert).OfType<string>());
         Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
     }
 
@@ -207,6 +255,10 @@ public partial class IdeasViewModel : ObservableObject
         await RefreshCommand.ExecuteAsync(null);
     }
 
+    /// <summary>Les idees desades sobre una empresa, amb la gràfica i el text de qui les va escriure.</summary>
+    public IReadOnlyList<SharedIdea> About(string symbol, IReadOnlyList<Bar> bars) =>
+        [.. _ideas.Where(i => i.Symbol == symbol).OrderByDescending(i => i.Date).Select(i => new SharedIdea(new(i, null, "", TradePlan.Follow(i, bars), bars), _store.LoadChart(i)))];
+
     [RelayCommand]
     private void CloseDetail() => SelectedRow = null;
 
@@ -225,7 +277,7 @@ public partial class IdeasViewModel : ObservableObject
             var index = await _data.GetPricesAsync(Benchmarks.For(idea.Symbol));
             var outcome = IdeaTracker.Evaluate(idea, stock.Bars, index.Bars);
             var plan = TradePlan.Follow(idea, stock.Bars);
-            return new(idea, outcome, outcome is null ? plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars,
+            return new(idea, outcome, outcome is null ? idea.Direction == Direction.Watch ? "–" : plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars,
                 new[] { stock.SavedAt, index.SavedAt }.Min());
         }
         catch (DataException e) { return new(idea, null, e.Message); }

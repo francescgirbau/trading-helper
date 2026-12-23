@@ -17,9 +17,9 @@ public static class IdeaTracker
     /// <summary>Retorna null si encara no hi ha hagut cap sessió completa després de la idea.</summary>
     public static IdeaOutcome? Evaluate(Idea idea, IReadOnlyList<Bar> stock, IReadOnlyList<Bar> index)
     {
-        // Una idea que espera un preu no s'ha de jutjar fins que s'hi ha entrat.
+        // Una idea que espera un preu no s'ha de jutjar fins que s'hi ha entrat, i una de vigilar no diu cap a on anirà.
         var plan = TradePlan.Follow(idea, stock);
-        if (plan.State is PlanState.NeedsEntry or PlanState.Waiting) return null;
+        if (idea.Direction == Direction.Watch || plan.State is PlanState.NeedsEntry or PlanState.Waiting) return null;
         if (plan.Entered is { } entered) return EvaluatePlan(idea, plan, entered, stock, index);
 
         // S'entra al tancament de la sessió següent al missatge: és un preu que realment hauries pogut aconseguir.
