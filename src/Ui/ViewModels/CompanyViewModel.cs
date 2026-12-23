@@ -76,7 +76,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
             if (cts.IsCancellationRequested) return;
 
             Show(prices, fundamentals, index, benchmark);
-            Message = warning.Trim();
+            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt)} {warning.Trim()}".Trim();
         }
         catch (DataException e) when (!cts.IsCancellationRequested) { Message = e.Message; }
         catch (OperationCanceledException) { /* s'ha demanat una altra empresa */ }

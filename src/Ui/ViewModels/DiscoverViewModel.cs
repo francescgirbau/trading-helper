@@ -83,6 +83,7 @@ public partial class DiscoverViewModel : ObservableObject
         }
         catch (OperationCanceledException) { /* mostrem el que ja tenim */ }
         ApplyFilter();
+        if (Format.SavedNotice(_all.Select(r => r.SavedAt)) is { Length: > 0 } notice) Message += $" {notice}";
         if (failed > 0) Message += $" {failed} sense dades. {lastError}";
     }
 

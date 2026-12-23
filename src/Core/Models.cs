@@ -12,7 +12,11 @@ public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, 
     public double Low { get; init; } = Low > 0 ? Math.Min(Low, Open > 0 ? Math.Min(Open, Close) : Close) : Open > 0 ? Math.Min(Open, Close) : Close;
 }
 
-public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars);
+public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars)
+{
+    /// <summary>Quan es van baixar, si ara no s'han pogut actualitzar. Null si estan al dia.</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+}
 
 public sealed record YearFigures(DateOnly PeriodEnd)
 {
@@ -29,6 +33,9 @@ public sealed record YearFigures(DateOnly PeriodEnd)
 public sealed record Fundamentals(
     string Symbol, string Currency, IReadOnlyList<YearFigures> Years, double? EarningsPerShare, string EarningsCurrency)
 {
+    /// <summary>Quan es van baixar, si ara no s'han pogut actualitzar. Null si estan al dia.</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+
     /// <summary>PER amb el benefici per acció dels últims dotze mesos. Null si les divises no coincideixen.</summary>
     public double? PriceToEarnings(PriceHistory prices)
     {

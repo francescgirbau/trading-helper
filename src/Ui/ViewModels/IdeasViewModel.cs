@@ -26,7 +26,7 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
     };
 }
 
-public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null)
+public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null)
 {
     public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
     public string ResultText => Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
@@ -168,8 +168,8 @@ public partial class IdeasViewModel : ObservableObject
         foreach (var row in rows.OrderByDescending(r => r.Date)) Rows.Add(row);
         Authors.Clear();
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
-        Message = "";
         SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
+        Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
     }
 
     /// <summary>Si la sincronització falla, el programa segueix funcionant amb el que hi ha en aquest dispositiu.</summary>
@@ -225,7 +225,8 @@ public partial class IdeasViewModel : ObservableObject
             var index = await _data.GetPricesAsync(Benchmarks.For(idea.Symbol));
             var outcome = IdeaTracker.Evaluate(idea, stock.Bars, index.Bars);
             var plan = TradePlan.Follow(idea, stock.Bars);
-            return new(idea, outcome, outcome is null ? plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars);
+            return new(idea, outcome, outcome is null ? plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars,
+                new[] { stock.SavedAt, index.SavedAt }.Min());
         }
         catch (DataException e) { return new(idea, null, e.Message); }
     }

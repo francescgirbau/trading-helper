@@ -9,4 +9,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Data/*.csv" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
 </Project>

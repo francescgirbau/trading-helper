@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -20,11 +21,15 @@ public sealed class YahooData : IMarketData
 
     private readonly HttpClient _http;
     private readonly string _cacheDir;
+    private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _slots = new(2);
+    // Moltes idees demanen alhora el mateix índex: una sola petició val per a totes.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _busy = new();
 
-    public YahooData(HttpClient http, string cacheDir)
+    public YahooData(HttpClient http, string cacheDir, TimeProvider? clock = null)
     {
         _http = http;
+        _clock = clock ?? TimeProvider.System;
         _cacheDir = cacheDir;
         Directory.CreateDirectory(cacheDir);
     }
@@ -39,24 +44,102 @@ public sealed class YahooData : IMarketData
         return http;
     }
 
-    public async Task<PriceHistory> GetPricesAsync(string symbol, CancellationToken ct = default)
+    public Task<PriceHistory> GetPricesAsync(string symbol, CancellationToken ct = default)
     {
-        var json = await FetchAsync(symbol, "preus", TimeSpan.FromHours(1),
-            $"{Host}/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=10y&interval=1d&events=div%2Csplit",
-            text => ParsePrices(symbol, text).Bars.Count > 0, ct);
-        return ParsePrices(symbol, json);
+        var path = PathFor(symbol, "historic");
+        return OneAtATime(path, async () =>
+        {
+            var stored = await StoredPrices.LoadAsync(path, ct);
+            var now = _clock.GetUtcNow();
+            if (stored is not null && now < stored.FreshUntil) return stored.ToHistory(symbol);
+            try
+            {
+                var fullFetched = now;
+                PriceHistory? prices = null;
+                var json = "";
+                // Un cop al mes es baixa tot, per si Yahoo ha corregit algun preu antic.
+                if (stored is not null && now - stored.FullFetched < TimeSpan.FromDays(30))
+                {
+                    json = await DownloadAsync(symbol, PricesUrl(symbol, "1mo"), ct);
+                    prices = PriceMerge.Append(stored.ToHistory(symbol), ParsePrices(symbol, json));
+                    fullFetched = stored.FullFetched;
+                }
+                if (prices is null)
+                {
+                    json = await DownloadAsync(symbol, PricesUrl(symbol, "10y"), ct);
+                    prices = ParsePrices(symbol, json);
+                    fullFetched = now;
+                }
+                var until = ParseSession(json)?.FreshUntil(now) ?? now.AddHours(1);
+                await SaveAsync(path, JsonSerializer.Serialize(StoredPrices.From(prices, now, until, fullFetched), CacheJson.Default.StoredPrices), ct);
+                File.Delete(PathFor(symbol, "preus")); // el fitxer de les versions anteriors
+                return prices;
+            }
+            catch (DataException) when (stored is not null) { return stored.ToHistory(symbol) with { SavedAt = stored.Fetched }; }
+        }, ct);
     }
 
-    public async Task<Fundamentals> GetFundamentalsAsync(string symbol, CancellationToken ct = default)
+    public Task<Fundamentals> GetFundamentalsAsync(string symbol, CancellationToken ct = default)
     {
-        var from = DateTimeOffset.UtcNow.AddYears(-6).ToUnixTimeSeconds();
-        var to = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds();
-        var s = Uri.EscapeDataString(symbol);
-        var json = await FetchAsync(symbol, "comptes", TimeSpan.FromDays(1),
-            $"{Host}/ws/fundamentals-timeseries/v1/finance/timeseries/{s}?symbol={s}" +
-            $"&type={string.Join(',', Types)}&period1={from}&period2={to}",
-            text => { ParseFundamentals(symbol, text); return true; }, ct);
-        return ParseFundamentals(symbol, json);
+        var path = PathFor(symbol, "comptes");
+        return OneAtATime(path, async () =>
+        {
+            var now = _clock.GetUtcNow();
+            Fundamentals? stored = null;
+            DateTimeOffset saved = default;
+            if (File.Exists(path))
+            {
+                saved = File.GetLastWriteTimeUtc(path);
+                try { stored = ParseFundamentals(symbol, await File.ReadAllTextAsync(path, ct)); } catch (DataException) { /* fitxer malmès: es torna a baixar */ }
+                // Els comptes només canvien quan l'empresa publica resultats, un cop cada tres mesos.
+                if (stored is not null && now - saved < TimeSpan.FromDays(3)) return stored;
+            }
+            try
+            {
+                var s = Uri.EscapeDataString(symbol);
+                var json = await DownloadAsync(symbol, $"{Host}/ws/fundamentals-timeseries/v1/finance/timeseries/{s}?symbol={s}" +
+                    $"&type={string.Join(',', Types)}&period1={now.AddYears(-6).ToUnixTimeSeconds()}&period2={now.AddDays(1).ToUnixTimeSeconds()}", ct);
+                var fresh = ParseFundamentals(symbol, json);
+                await SaveAsync(path, json, ct);
+                return fresh;
+            }
+            catch (DataException) when (stored is not null) { return stored with { SavedAt = saved }; }
+        }, ct);
+    }
+
+    private static string PricesUrl(string symbol, string range) =>
+        $"{Host}/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range={range}&interval=1d&events=div%2Csplit";
+
+    private string PathFor(string symbol, string kind) =>
+        Path.Combine(_cacheDir, $"{string.Concat(symbol.Select(c => char.IsLetterOrDigit(c) || c is '-' or '.' ? c : '_'))}.{kind}.json");
+
+    private async Task<T> OneAtATime<T>(string path, Func<Task<T>> work, CancellationToken ct)
+    {
+        var turn = _busy.GetOrAdd(path, _ => new(1));
+        await turn.WaitAsync(ct);
+        try { return await work(); }
+        finally { turn.Release(); }
+    }
+
+    /// <summary>Escriu a part i després canvia el nom, perquè un tall a mig escriure no faci malbé el que ja hi havia.</summary>
+    private static async Task SaveAsync(string path, string text, CancellationToken ct)
+    {
+        try
+        {
+            await File.WriteAllTextAsync(path + ".tmp", text, ct);
+            File.Move(path + ".tmp", path, true);
+        }
+        catch (IOException) { /* sense espai o amb el fitxer ocupat: les dades serveixen igual, només que no queden desades */ }
+    }
+
+    /// <summary>L'horari de la sessió d'avui o, si encara no ha obert, de la següent.</summary>
+    internal static Session? ParseSession(string json)
+    {
+        using var doc = Parse(json);
+        var meta = doc.RootElement.GetProperty("chart").GetProperty("result")[0].GetProperty("meta");
+        if (!meta.TryGetProperty("currentTradingPeriod", out var p) || !p.TryGetProperty("regular", out var r)) return null;
+        return new(DateTimeOffset.FromUnixTimeSeconds(r.GetProperty("start").GetInt64()), DateTimeOffset.FromUnixTimeSeconds(r.GetProperty("end").GetInt64()),
+            TimeSpan.FromSeconds(r.GetProperty("gmtoffset").GetInt64()));
     }
 
     public static PriceHistory ParsePrices(string symbol, string json)
@@ -137,16 +220,8 @@ public sealed class YahooData : IMarketData
         return new Fundamentals(symbol, currency, years.Values.ToList(), eps, epsCurrency);
     }
 
-    private async Task<string> FetchAsync(string symbol, string kind, TimeSpan maxAge, string url, Func<string, bool> isValid, CancellationToken ct)
+    private async Task<string> DownloadAsync(string symbol, string url, CancellationToken ct)
     {
-        var safe = string.Concat(symbol.Select(c => char.IsLetterOrDigit(c) || c is '-' or '.' ? c : '_'));
-        var path = Path.Combine(_cacheDir, $"{safe}.{kind}.json");
-        if (File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < maxAge)
-        {
-            var cached = await File.ReadAllTextAsync(path, ct);
-            try { if (isValid(cached)) return cached; } catch (DataException) { /* memòria cau malmesa: es torna a baixar */ }
-        }
-
         await _slots.WaitAsync(ct);
         try
         {
@@ -164,9 +239,7 @@ public sealed class YahooData : IMarketData
                 }
                 if (!response.IsSuccessStatusCode)
                     throw new DataException($"Yahoo Finance ha respost amb un error ({(int)response.StatusCode}).");
-                var text = await response.Content.ReadAsStringAsync(ct);
-                if (isValid(text)) await File.WriteAllTextAsync(path, text, ct);
-                return text;
+                return await response.Content.ReadAsStringAsync(ct);
             }
         }
         catch (HttpRequestException e)
