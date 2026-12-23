@@ -17,11 +17,11 @@ public class UpdateTests
     {
         public int Installed;
         public Task<string?> CheckAsync() => Task.FromResult(check());
-        public Task InstallAsync(IProgress<int> progress)
+        public Task<string> InstallAsync(IProgress<int> progress)
         {
-            if (failure is not null) return Task.FromException(failure);
+            if (failure is not null) return Task.FromException<string>(failure);
             Installed++;
-            return Task.CompletedTask;
+            return Task.FromResult("Obre el fitxer descarregat");
         }
     }
 
@@ -52,6 +52,7 @@ public class UpdateTests
         Assert.Contains("0.5.7", vm.Message);
         await vm.InstallCommand.ExecuteAsync(null);
         Assert.Equal(1, updater.Installed);
+        Assert.Equal("Obre el fitxer descarregat", vm.Message);
     }
 
     [Fact]
@@ -61,10 +62,10 @@ public class UpdateTests
         await offline.CheckCommand.ExecuteAsync(null);
         Assert.False(offline.IsAvailable);
 
-        var blocked = new UpdateViewModel(new FakeUpdater(() => "9.9.9", new UpdateException("Activa el permís")));
+        var blocked = new UpdateViewModel(new FakeUpdater(() => "9.9.9", new HttpRequestException()));
         await blocked.CheckCommand.ExecuteAsync(null);
         await blocked.InstallCommand.ExecuteAsync(null);
-        Assert.Equal("Activa el permís", blocked.Message);
+        Assert.Contains("torna-ho a provar", blocked.Message);
         Assert.True(blocked.IsAvailable);
 
         var loose = new UpdateViewModel(null);

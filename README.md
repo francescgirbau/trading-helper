@@ -20,7 +20,7 @@ Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees
 Cada canvi que arriba a `main` publica una versió nova a [Releases](https://github.com/francescgirbau/trading-helper/releases) (`.github/workflows/publica.yml`). Els programes instal·lats la detecten en obrir-se, i cada 6 hores si queden oberts, i ofereixen instal·lar-la.
 
 - **Windows:** `TradingHelper-Instalador.exe`, fet amb [Velopack](https://velopack.io). S'instal·la a `%LocalAppData%\TradingHelper.App`, a part de les idees. No està signat i Windows avisa que no en coneix l'editor.
-- **Android:** `TradingHelper.apk`. Android demana confirmar cada actualització.
+- **Android:** `TradingHelper.apk`. El botó «Instal·la-la» obre la descàrrega al navegador i la persona obre el fitxer. El programa no la instal·la sol perquè caldria el permís `REQUEST_INSTALL_PACKAGES`, i Play Protect va bloquejar la 0.5.2, que el demanava.
 
 El flux necessita dos secrets del repositori: `ANDROID_KEYSTORE_BASE64` i `ANDROID_KEYSTORE_PASSWORD`. La clau ha de ser sempre la mateixa: si canvia, Android obliga a desinstal·lar el programa i es perden les dades del telèfon que no estiguin sincronitzades.
 

@@ -9,12 +9,10 @@ public interface IUpdater
     /// <summary>La versió nova, o null si ja es té l'última.</summary>
     Task<string?> CheckAsync();
 
-    /// <summary>Descarrega i instal·la la versió trobada. <paramref name="progress"/> va de 0 a 100.</summary>
-    Task InstallAsync(IProgress<int> progress);
+    /// <summary>Instal·la la versió trobada, o porta la persona a on es descarrega. <paramref name="progress"/> va de 0 a 100.</summary>
+    /// <returns>Què ha de fer ara la persona.</returns>
+    Task<string> InstallAsync(IProgress<int> progress);
 }
-
-/// <summary>L'error porta un missatge que es pot ensenyar tal qual.</summary>
-public sealed class UpdateException(string message) : Exception(message);
 
 /// <summary>El que diu <c>android.json</c>, que es publica al costat de cada APK.</summary>
 public sealed record AndroidRelease(string Version, long Code, string File);
