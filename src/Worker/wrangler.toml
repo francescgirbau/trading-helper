@@ -5,5 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "trading-helper"
-# L'omple el pas de desplegament (vegeu README).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f3201d51-c8ce-4223-889f-0b6bfc1a4792"

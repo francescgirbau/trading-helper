@@ -31,7 +31,13 @@ Abans de cada versió nova, puja `ApplicationVersion` a `src/Android/Android.csp
 
 El servidor és un Worker de Cloudflare amb una base de dades D1 (`src/Worker`), dins del pla gratuït. El programa hi parla en obrir-se, en desar canvis i en prémer «Actualitza». Els preus els demana cada aparell directament.
 
+Ja està desplegat. Per publicar canvis del servidor:
+
     cd src/Worker
+    npx wrangler deploy
+
+Per muntar-lo de zero en un altre compte:
+
     npx wrangler d1 create trading-helper        # copia el database_id a wrangler.toml
     npx wrangler d1 execute trading-helper --remote --file schema.sql
     npx wrangler deploy
