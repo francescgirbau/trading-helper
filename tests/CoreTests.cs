@@ -326,4 +326,19 @@ public class StoreTests
         Assert.Equal(352, store.Load()[0].Entry);
         Assert.Contains("Futur", File.ReadAllText(path));
     }
+
+    [Fact]
+    public void Daily_averages_match_known_values()
+    {
+        double[] values = [1, 2, 3, 4, 5, 10];
+        Assert.Equal([null, null, 2, 3, 4, 19 / 3.0], Indicators.Sma(values, 3).Select(v => v is { } x ? Math.Round(x, 9) : v), (a, b) => a is null ? b is null : Math.Abs(a.Value - b!.Value) < 1e-8);
+        // Amb 3 valors el pes de l'últim és 1/2: 2, després 3, 4 i 7.
+        Assert.Equal([null, null, 2, 3, 4, 7], Indicators.Ema(values, 3));
+        Assert.All(Indicators.Ema(values, 7), v => Assert.Null(v));
+
+        var bars = Enumerable.Range(0, 60).Select(i => new Bar(new DateOnly(2026, 1, 1).AddDays(i), 50, 40)).ToList();
+        var daily = MovingAverage.Daily(bars);
+        Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], daily.Select(m => m.Name));
+        Assert.Equal([50, 50, null], daily.Select(m => m.Last));
+    }
 }

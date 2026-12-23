@@ -38,10 +38,14 @@ public partial class IdeaDetailViewModel : ObservableObject
     public string Text => _row.Idea.Text;
     public string PlanText => _row.PlanDetail;
     public string EmaText => _row.Bars is { Count: > 0 } bars
-        ? $"Ara: {Price(bars[^1].Close)}. Mitjana de 10 setmanes: {Distance(bars, 10)}. De 21 setmanes: {Distance(bars, 21)}." : "";
+        ? $"Ara: {Price(bars[^1].Close)}. EMA de 10 setmanes: {Distance(bars, 10)}. EMA de 21 setmanes: {Distance(bars, 21)}." : "";
+    public string DailyText => _row.Bars is { Count: > 0 } bars
+        ? $"Per sessions: {string.Join(". ", MovingAverage.Daily(bars).Select(m => $"{m.Name}: {Distance(m.Last, bars)}"))}." : "";
 
-    private static string Distance(IReadOnlyList<Bar> bars, int weeks) =>
-        TradePlan.WeeklyEma(bars, weeks) is { } ema ? $"{Price(ema)} ({Format.Percent(ema / bars[^1].Close - 1)})" : "sense dades";
+    private static string Distance(IReadOnlyList<Bar> bars, int weeks) => Distance(TradePlan.WeeklyEma(bars, weeks), bars);
+
+    private static string Distance(double? average, IReadOnlyList<Bar> bars) =>
+        average is { } a ? $"{Price(a)} ({Format.Percent(a / bars[^1].Close - 1)})" : "sense dades";
 
     [RelayCommand]
     private void UseEma(string weeks)

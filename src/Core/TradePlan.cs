@@ -65,8 +65,6 @@ public static partial class TradePlan
         // Setmanes de dilluns a diumenge: el dia 1 (01/01/0001) era dilluns.
         var closes = bars.GroupBy(b => b.Date.DayNumber / 7).Select(g => g.Last().Close).ToList();
         if (closes.Count < weeks * 3) return null;
-        var ema = closes.Take(weeks).Average();
-        foreach (var c in closes.Skip(weeks)) ema += (c - ema) * 2 / (weeks + 1);
-        return ema;
+        return Indicators.Ema(closes, weeks)[^1];
     }
 }
