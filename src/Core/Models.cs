@@ -54,6 +54,9 @@ public sealed class Idea
     public double? Target { get; set; }
     /// <summary>Nom del fitxer de la gràfica, dins de la carpeta de gràfiques.</summary>
     public string? Chart { get; set; }
+    /// <summary>Moment de l'últim canvi (mil·lisegons Unix), per saber quina versió és la bona en sincronitzar.</summary>
+    public long Updated { get; set; }
+    public void Touch() => Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     /// <summary>Camps d'una versió més nova del programa: es conserven en desar encara que aquesta no els entengui.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }

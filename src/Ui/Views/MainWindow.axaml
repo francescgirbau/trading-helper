@@ -5,6 +5,25 @@
   <DockPanel>
     <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="12" Margin="24,6,24,10"
                Text="Eina per aprendre i contrastar idees. No és assessorament financer. Dades de Yahoo Finance, que poden tenir retards o errors."/>
+    <DockPanel DockPanel.Dock="Bottom" Margin="24,0,24,0" DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel">
+      <Button DockPanel.Dock="Left" Content="Sincronització">
+        <Button.Flyout>
+          <Flyout Placement="TopEdgeAlignedLeft">
+            <StackPanel Width="380" Spacing="8">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" Text="Enganxa-hi el mateix codi al PC i al mòbil per tenir-hi les mateixes idees. No el comparteixis amb ningú: qui el té pot veure i canviar les teves idees."/>
+                <TextBox Text="{Binding SyncCode}" PlaceholderText="TH1.…" IsReadOnly="{Binding IsSynced}"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button Classes="accent" Content="Connecta" Command="{Binding ConnectCommand}" IsVisible="{Binding !IsSynced}"/>
+                  <Button Content="Desconnecta" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsSynced}"/>
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <TextBlock Classes="muted" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding SyncStatus}"/>
+    </DockPanel>
     <TabControl SelectedIndex="{Binding SelectedTab}" Padding="24,12,24,8">
 
       <TabItem Header="Idees">

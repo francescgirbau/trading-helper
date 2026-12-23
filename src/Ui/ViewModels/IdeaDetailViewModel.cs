@@ -61,14 +61,19 @@ public partial class IdeaDetailViewModel : ObservableObject
         Error = "";
         var idea = _row.Idea;
         (idea.Author, idea.Entry, idea.Stop, idea.Target) = (Author.Trim(), entry, stop, target);
+        idea.Touch();
         await _changed();
     }
 
     public async Task SetChart(Bitmap image)
     {
         Directory.CreateDirectory(_store.ChartFolder);
-        _row.Idea.Chart = $"{_row.Idea.Id}.png";
+        var previous = _store.ChartPath(_row.Idea);
+        _row.Idea.Touch();
+        // Cada gràfica té un nom nou: així els altres dispositius saben que ha canviat.
+        _row.Idea.Chart = $"{_row.Idea.Id}-{_row.Idea.Updated}.png";
         using (var file = File.Create(_store.ChartPath(_row.Idea)!)) image.Save(file, new PngBitmapEncoderOptions());
+        if (previous is not null) File.Delete(previous);
         await _changed();
     }
 

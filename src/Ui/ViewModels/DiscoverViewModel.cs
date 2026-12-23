@@ -24,6 +24,8 @@ public sealed record ScreenRow(ScreenResult Result)
     public string PeText => Result.PriceToEarnings is { } p ? Format.Number(p) : "–";
     public string Growth => Value("Creixement de vendes");
     public string Roe => Value("Rendibilitat (ROE)");
+    public string Header => $"{Symbol} · {Name}";
+    public string Figures => $"Vendes {Growth} · ROE {Roe} · PER {PeText} · Últim any {YearText}";
     public string Failed => string.Join(", ", Result.Report.Checks.Where(c => c.Result == CheckResult.Bad).Select(c => c.Title));
 }
 

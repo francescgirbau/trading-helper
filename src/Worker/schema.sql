@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS items (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  deleted INTEGER NOT NULL,
+  json TEXT NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+CREATE TABLE IF NOT EXISTS charts (
+  name TEXT PRIMARY KEY,
+  data BLOB NOT NULL
+);
