@@ -26,10 +26,11 @@ internal sealed class WindowsUpdater(UpdateManager manager) : IUpdater
         return _update?.TargetFullRelease.Version.ToString();
     }
 
-    public async Task InstallAsync(IProgress<int> progress)
+    public async Task<string> InstallAsync(IProgress<int> progress)
     {
-        if (_update is not { } update) return;
+        if (_update is not { } update) return "";
         await manager.DownloadUpdatesAsync(update, progress.Report);
         manager.ApplyUpdatesAndRestart(update);
+        return "El programa es tornarà a obrir amb la versió nova.";
     }
 }

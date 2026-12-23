@@ -210,7 +210,7 @@ public class UiTests
     private sealed class NewVersion : IUpdater
     {
         public Task<string?> CheckAsync() => Task.FromResult<string?>("0.5.7");
-        public Task InstallAsync(IProgress<int> progress) => Task.CompletedTask;
+        public Task<string> InstallAsync(IProgress<int> progress) => Task.FromResult("");
     }
 
     public static class TestApp

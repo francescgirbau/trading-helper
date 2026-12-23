@@ -35,10 +35,8 @@ public partial class UpdateViewModel(IUpdater? updater) : ObservableObject
         Message = "Descarregant la versió nova…";
         try
         {
-            await updater.InstallAsync(new Progress<int>(p => { if (InstallCommand.IsRunning) Message = $"Descarregant la versió nova: {p} %"; }));
-            Message = $"Ja tinc la versió {Version}. Accepta-la quan el sistema t'ho demani.";
+            Message = await updater.InstallAsync(new Progress<int>(p => { if (InstallCommand.IsRunning) Message = $"Descarregant la versió nova: {p} %"; }));
         }
-        catch (UpdateException e) { Message = e.Message; }
         catch (Exception) { Message = "No s'ha pogut actualitzar. Comprova la connexió i torna-ho a provar."; }
     }
 }
