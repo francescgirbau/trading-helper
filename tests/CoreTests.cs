@@ -341,4 +341,33 @@ public class StoreTests
         Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], daily.Select(m => m.Name));
         Assert.Equal([50, 50, null], daily.Select(m => m.Last));
     }
+
+    [Fact]
+    public void Support_and_resistance_are_where_the_price_turns()
+    {
+        // Va i ve entre 90 i 110 cada 20 sessions, i acaba a mig camí.
+        var bars = Zigzag(130, i => 100 + 10 * Math.Sin(i * Math.PI / 10));
+        var levels = PriceLevels.Find(bars);
+        Assert.Equal([LevelKind.Support, LevelKind.Resistance], levels.Select(l => l.Kind));
+        Assert.InRange(levels[0].Middle, 89.5, 90.5);
+        Assert.InRange(levels[1].Middle, 109.5, 110.5);
+        Assert.All(levels, l => Assert.InRange(l.Touches, 5, 7));
+
+        // Quan el preu trenca la resistència, passa a ser un suport.
+        var broken = PriceLevels.Find(Zigzag(140, i => i < 126 ? 100 + 10 * Math.Sin(i * Math.PI / 10) : 100 + (i - 120) * 2));
+        Assert.Contains(broken, l => l.Kind == LevelKind.Support && Math.Abs(l.Middle - 110) < 0.5);
+        Assert.DoesNotContain(broken, l => l.Kind == LevelKind.Resistance);
+    }
+
+    [Fact]
+    public void A_steady_rise_has_no_levels()
+    {
+        Assert.Empty(PriceLevels.Find(Zigzag(200, i => 50 + i)));
+        Assert.Empty(PriceLevels.Find([]));
+        Assert.Empty(PriceLevels.Find(Zigzag(10, _ => 50)));
+        Assert.Empty(PriceLevels.Find(Zigzag(200, _ => 50))); // un preu pla no gira
+    }
+
+    private static List<Bar> Zigzag(int count, Func<int, double> price) =>
+        Enumerable.Range(0, count).Select(i => new Bar(new DateOnly(2026, 1, 1).AddDays(i), price(i), price(i))).ToList();
 }

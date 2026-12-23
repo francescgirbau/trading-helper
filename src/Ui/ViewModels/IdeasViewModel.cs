@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia.Media;
+using TradingHelper.App.Views;
 using TradingHelper.Core;
 
 namespace TradingHelper.App.ViewModels;
@@ -28,6 +30,15 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
 {
     public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
     public string ResultText => Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
+
+    /// <summary>El color de la targeta al mòbil: com va la idea o, si té pla, com va el pla.</summary>
+    public IBrush Stripe => (Plan is { State: not PlanState.None } ? Plan.State is PlanState.NeedsEntry or PlanState.Waiting ? null : Plan.Return : Outcome?.Edge) switch
+    {
+        > 0 => Tone.Good,
+        < 0 => Tone.Bad,
+        _ => Plan?.State is PlanState.NeedsEntry or PlanState.Waiting ? Waiting : Neutral,
+    };
+    private static readonly IBrush Waiting = Brush.Parse("#E0A100"), Neutral = Brush.Parse("#9DB2D3");
 
     public string PlanText => Plan?.State switch
     {

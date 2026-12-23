@@ -195,6 +195,10 @@ public class UiTests
         static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
     }
 
+    [Theory, InlineData("+3,2 %", true), InlineData("Stop -4,0 %", false), InlineData("✓ Sí", true), InlineData("✗ No", false), InlineData("Esperant preu", null), InlineData("–", null), InlineData("23-12", null), InlineData("", null)]
+    public void Results_are_painted_by_their_sign(string text, bool? good) =>
+        Assert.Equal(good switch { true => Tone.Good, false => Tone.Bad, null => null }, Tone.Of(text));
+
     [Theory, InlineData("351,5", 351.5), InlineData("351.5", 351.5), InlineData("1.234,50", 1234.5), InlineData("1,234.50", 1234.5), InlineData("$78", 78)]
     public void Prices_are_read_with_comma_or_dot(string text, double expected)
     {

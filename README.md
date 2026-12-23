@@ -52,6 +52,7 @@ El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, 
 - Les idees es desen a `%LocalAppData%\TradingHelper\idees.json` i les gràfiques a la subcarpeta `grafiques`, només al teu ordinador.
 - InvestingPro: el Fair Value i la nota de salut s'apunten a mà (pestanya Empresa) i es desen a `investing.json`. El programa no llegeix res del web d'Investing.com, que no permet extreure'n dades automàticament.
 - Seguiment dels plans: si un mateix dia es toquen l'stop i l'objectiu, compta l'stop. El dia del missatge no compta.
+- Suports i resistències (`src/Core/PriceLevels.cs`): zones on el preu ha girat almenys dues vegades l'últim any. Un gir és un màxim o mínim respecte de les 5 sessions de cada costat, i per això els més recents triguen 5 sessions a comptar.
 - L'índex de comparació és l'ETF SPY (S&P 500) per a accions dels EUA i EXSA.DE (STOXX Europe 600) per a símbols amb borsa, com SAN.MC. No es converteixen divises.
 - La llista del S&P 500 ve de github.com/datasets/s-and-p-500-companies. Només inclou les empreses que hi són avui, i això fa que el passat sembli millor del que va ser.
 - No és assessorament financer.

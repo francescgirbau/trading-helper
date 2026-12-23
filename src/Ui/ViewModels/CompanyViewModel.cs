@@ -43,6 +43,8 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     [ObservableProperty] private string _backtestNote = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _priceChart = [];
     [ObservableProperty] private IReadOnlyList<ChartSeries> _averagesChart = [];
+    [ObservableProperty] private IReadOnlyList<PriceLevel> _levels = [];
+    [ObservableProperty] private string _levelsText = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
 
@@ -98,6 +100,8 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
         if (index is not null) series.Add(Rebased(Benchmarks.NameOf(benchmark), index.Bars, from, 1));
         PriceChart = series;
         AveragesChart = Averages(prices.Symbol, bars);
+        Levels = PriceLevels.Find(bars);
+        LevelsText = LevelTexts.Describe(Levels, bars[^1].Close);
 
         Backtests.Clear();
         if (Backtester.HasEnoughData(bars))
