@@ -54,6 +54,7 @@ public class UiTests
             var window = new MainWindow { DataContext = main };
             window.Show();
             Assert.Matches(@"^Trading Helper \d+\.\d+\.\d+$", window.Title);
+            Assert.False(window.FindControl<Border>("UpdateBar")!.IsVisible);
             Shot("0-buit");
             main.SelectedTab = 1;
             Shot("6-empresa-buida");
@@ -144,7 +145,7 @@ public class UiTests
         await session.Dispatch(async () =>
         {
             var folder = Directory.CreateTempSubdirectory().FullName;
-            var main = CreateMain(folder);
+            var main = CreateMain(folder, new NewVersion());
             var view = new MobileView { DataContext = main };
             var window = new Window { Width = 360, Height = 740, Content = view };
             window.Show();
@@ -176,6 +177,10 @@ public class UiTests
             main.SelectedTab = 2;
             await main.Discover.ScanCommand.ExecuteAsync(null);
             Shot("m6-descobrir");
+            await main.Update.CheckCommand.ExecuteAsync(null);
+            Assert.True(view.FindControl<Border>("UpdateBar")!.IsVisible);
+            main.SelectedTab = 0;
+            Shot("m7-versio-nova");
 
             void Shot(string name)
             {
@@ -195,11 +200,17 @@ public class UiTests
         Assert.Equal(expected, v);
     }
 
-    private static MainViewModel CreateMain(string folder)
+    private static MainViewModel CreateMain(string folder, IUpdater? updater = null)
     {
         var store = new IdeaStore(Path.Combine(folder, "idees.json"));
         var notes = new InvestingNotes(Path.Combine(folder, "investing.json"));
-        return new(new FakeData(), store, notes, new SyncClient(new HttpClient(), store, notes, Path.Combine(folder, "codi.txt")));
+        return new(new FakeData(), store, notes, new SyncClient(new HttpClient(), store, notes, Path.Combine(folder, "codi.txt")), updater);
+    }
+
+    private sealed class NewVersion : IUpdater
+    {
+        public Task<string?> CheckAsync() => Task.FromResult<string?>("0.5.7");
+        public Task InstallAsync(IProgress<int> progress) => Task.CompletedTask;
     }
 
     public static class TestApp

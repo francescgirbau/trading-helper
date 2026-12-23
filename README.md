@@ -15,17 +15,18 @@ Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees
     dotnet run --project src/App
     dotnet test
 
-## Crear l'executable per a Windows
+## Versions i actualitzacions
 
-    dotnet publish src/App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publicat
+Cada canvi que arriba a `main` publica una versió nova a [Releases](https://github.com/francescgirbau/trading-helper/releases) (`.github/workflows/publica.yml`). Els programes instal·lats la detecten en obrir-se, i cada 6 hores si queden oberts, i ofereixen instal·lar-la.
 
-## Crear l'APK per a Android
+- **Windows:** `TradingHelper-Instalador.exe`, fet amb [Velopack](https://velopack.io). S'instal·la a `%LocalAppData%\TradingHelper.App`, a part de les idees. No està signat i Windows avisa que no en coneix l'editor.
+- **Android:** `TradingHelper.apk`. Android demana confirmar cada actualització.
 
-Cal `dotnet workload install android`, un JDK 21 i l'SDK d'Android (plataforma 36). Aquest projecte no és a `TradingHelper.slnx` perquè el programa de Windows es pugui compilar sense tot això.
+El flux necessita dos secrets del repositori: `ANDROID_KEYSTORE_BASE64` i `ANDROID_KEYSTORE_PASSWORD`. La clau ha de ser sempre la mateixa: si canvia, Android obliga a desinstal·lar el programa i es perden les dades del telèfon que no estiguin sincronitzades.
+
+Per compilar l'APK a mà cal `dotnet workload install android`, un JDK 21 i l'SDK d'Android (plataforma 36). Aquest projecte no és a `TradingHelper.slnx` perquè el programa de Windows es pugui compilar sense tot això.
 
     dotnet publish src/Android -c Release
-
-Abans de cada versió nova, puja `ApplicationVersion` a `src/Android/Android.csproj`. Signa-la sempre amb la mateixa clau (no és al repositori): si canvia, Android obliga a desinstal·lar l'anterior i es perden les dades del telèfon.
 
 ## Sincronització
 

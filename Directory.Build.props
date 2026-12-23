@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>0.4.0</Version>
+    <!-- En publicar, l'última xifra és el número d'execució del flux de GitHub. Per canviar les altres, cal fer-ho també a publica.yml. -->
+    <Version>0.5.0</Version>
   </PropertyGroup>
 </Project>

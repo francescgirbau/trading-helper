@@ -15,4 +15,10 @@ public class MainActivity : AvaloniaMainActivity;
 public class MainApplication(nint handle, JniHandleOwnership transfer) : AvaloniaAndroidApplication<TradingHelper.App.App>(handle, transfer)
 {
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();
+
+    public override void OnCreate()
+    {
+        TradingHelper.App.App.Updater = new AndroidUpdater(this);
+        base.OnCreate();
+    }
 }
