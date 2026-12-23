@@ -6,9 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TradingHelper.Desktop</RootNamespace>
     <AssemblyName>TradingHelper</AssemblyName>
+    <ApplicationIcon>icona.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Velopack" Version="1.2.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Ui/Ui.csproj" />

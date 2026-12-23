@@ -2,5 +2,7 @@
 <!-- allowBackup=false: el codi de sincronització no ha d'anar a la còpia de seguretat del telèfon. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Per instal·lar les versions noves del mateix programa. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <application android:label="Trading Helper" android:icon="@mipmap/icon" android:allowBackup="false" />
 </manifest>

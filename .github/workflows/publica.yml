@@ -1,0 +1,99 @@
+# A cada pull request passa les proves. Quan un canvi arriba a main, a més, publica una versió nova
+# que els programes instal·lats detecten sols.
+name: Prova i publica
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "src/Worker/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  VERSION: 0.5.${{ github.run_number }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  proves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test tests -c Release
+
+  windows:
+    if: github.event_name == 'push'
+    needs: proves
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet publish src/App -c Release -r win-x64 --self-contained -p:Version=$VERSION -p:DebugType=none -o publicat
+      # La versió de vpk ha de ser la mateixa que la del paquet Velopack de src/App/App.csproj.
+      - run: dotnet tool install -g vpk --version 1.2.0
+      # packId no pot ser «TradingHelper»: s'instal·laria a la carpeta de les idees, i desinstal·lar el programa les esborraria.
+      - run: >
+          vpk "[win]" pack --packId TradingHelper.App --packTitle "Trading Helper" --packAuthors "Francesc Girbau"
+          --packVersion $VERSION --packDir publicat --mainExe TradingHelper.exe --icon src/App/icona.ico
+          --runtime win-x64 --noPortable --outputDir versions
+      - run: mv versions/TradingHelper.App-win-Setup.exe versions/TradingHelper-Instalador.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: versions, if-no-files-found: error }
+
+  android:
+    if: github.event_name == 'push'
+    needs: proves
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: dotnet workload install android
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Compila
+        run: |
+          dotnet publish src/Android -c Release -p:Version=$VERSION -p:ApplicationVersion=$((1000 + GITHUB_RUN_NUMBER)) \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -o apk
+      # Sempre amb la mateixa clau: si canvia, Android no deixa actualitzar.
+      - name: Signa
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          THPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir versions
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/clau.keystore"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -P 16 -f 4 apk/com.francescgirbau.tradinghelper.apk alineat.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/clau.keystore" --ks-key-alias tradinghelper --ks-pass env:THPASS --key-pass env:THPASS \
+            --v4-signing-enabled false --out versions/TradingHelper.apk alineat.apk
+          "$tools/apksigner" verify versions/TradingHelper.apk
+          echo "{\"version\":\"$VERSION\",\"code\":$((1000 + GITHUB_RUN_NUMBER)),\"file\":\"TradingHelper.apk\"}" > versions/android.json
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: versions, if-no-files-found: error }
+
+  publica:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: versions, merge-multiple: true }
+      # gh puja tots els fitxers abans de fer visible la versió: ningú en troba una a mitges.
+      - run: gh release create "v$VERSION" versions/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Trading Helper $VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -12,4 +12,5 @@ internal partial class StoreJson : JsonSerializerContext;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SyncRequest))]
 [JsonSerializable(typeof(SyncResponse))]
+[JsonSerializable(typeof(AndroidRelease))]
 internal partial class SyncJson : JsonSerializerContext;

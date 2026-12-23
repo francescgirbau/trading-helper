@@ -10,8 +10,8 @@
     <AssemblyName>TradingHelper.Android</AssemblyName>
     <ApplicationId>com.francescgirbau.tradinghelper</ApplicationId>
     <ApplicationTitle>Trading Helper</ApplicationTitle>
-    <!-- Cal pujar-lo a cada versió: Android no instal·la una versió igual o anterior a sobre. -->
-    <ApplicationVersion>4</ApplicationVersion>
+    <!-- Android no instal·la una versió anterior a sobre. En publicar, el flux de GitHub hi posa 1000 + el número d'execució. -->
+    <ApplicationVersion>5</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
