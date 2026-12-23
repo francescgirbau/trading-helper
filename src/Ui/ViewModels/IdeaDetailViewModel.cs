@@ -42,6 +42,8 @@ public partial class IdeaDetailViewModel : ObservableObject
     public string DailyText => _row.Bars is { Count: > 0 } bars
         ? $"Per sessions: {string.Join(". ", MovingAverage.Daily(bars).Select(m => $"{m.Name}: {Distance(m.Last, bars)}"))}." : "";
 
+    public string LevelsText => _row.Bars is { Count: > 0 } bars ? LevelTexts.Describe(PriceLevels.Find(bars, 1), bars[^1].Close) : "";
+
     private static string Distance(IReadOnlyList<Bar> bars, int weeks) => Distance(TradePlan.WeeklyEma(bars, weeks), bars);
 
     private static string Distance(double? average, IReadOnlyList<Bar> bars) =>
