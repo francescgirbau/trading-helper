@@ -106,7 +106,8 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         var levels = PriceLevels.Find(bars);
         SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
         double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
-        Candles = new(bars, MovingAverage.Daily(bars), levels, Sessions[RangeIndex], watched);
+        _daily = new(bars, MovingAverage.Daily(bars), levels, 0, watched);
+        ShowRange();
         MoveText = MoveTexts.Describe(bars);
         LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
 
@@ -125,13 +126,27 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         HasResult = true;
     }
 
-    public static string[] Ranges { get; } = ["3 mesos", "6 mesos", "1 any"];
+    public static string[] Ranges { get; } = ["3 mesos", "6 mesos", "1 any", "3 anys"];
     private static readonly int[] Sessions = [63, 126, 252];
+    private const int WeeksInThreeYears = 157;
+    private CandleData? _daily;
 
-    partial void OnRangeIndexChanged(int value)
+    /// <summary>En tres anys hi ha massa dies perquè les veles es distingeixin: aleshores cada vela és una setmana.</summary>
+    private void ShowRange()
     {
-        if (Candles is { } c && value >= 0) Candles = c with { Sessions = Sessions[value] };
+        if (_daily is not { } d || RangeIndex < 0) return;
+        if (RangeIndex < Sessions.Length) { Candles = d with { Sessions = Sessions[RangeIndex] }; return; }
+        var weeks = WeeklyBars.LastDays(d.Bars);
+        Candles = d with
+        {
+            Bars = WeeklyBars.From(d.Bars),
+            // Són les mateixes mitjanes per sessions, amb el valor que tenien al final de cada setmana.
+            Averages = [.. d.Averages.Select(a => a with { Values = [.. weeks.Select(i => a.Values[i])] })],
+            Sessions = WeeksInThreeYears, Weekly = true,
+        };
     }
+
+    partial void OnRangeIndexChanged(int value) => ShowRange();
 
     partial void OnSelectedBacktestChanged(BacktestRow? value)
     {

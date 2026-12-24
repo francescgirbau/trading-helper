@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+             x:Class="TradingHelper.App.Views.ZoomView" x:DataType="vm:MainViewModel"
+             IsVisible="{Binding Zoomed, Converter={x:Static ObjectConverters.IsNotNull}}">
+  <Border Background="{StaticResource Canvas}" Padding="12">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <Button DockPanel.Dock="Right" Classes="accent" Content="Tanca" Command="{Binding CloseZoomCommand}"/>
+        <ComboBox DockPanel.Dock="Right" Margin="8,0" VerticalAlignment="Stretch" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding Company.RangeIndex}"
+                  IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
+        <TextBlock Classes="h2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Zoomed.Title}"/>
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="13" Margin="0,8,0,0" Text="Apropa't amb la roda del ratolí o amb dos dits. Arrossega per moure't."/>
+      <Panel>
+        <v:CandleChart Name="ZoomedCandles" CanZoom="True" Data="{Binding Company.Candles}" IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
+        <v:ZoomImage Name="ZoomedImage" Source="{Binding Zoomed.Image, FallbackValue={x:Null}}" IsVisible="{Binding !Zoomed.IsOurs, FallbackValue=False}"/>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>
