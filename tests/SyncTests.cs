@@ -105,6 +105,20 @@ public class SyncTests
     }
 
     [Fact]
+    public async Task Preview_brings_changes_without_saving_them()
+    {
+        var server = new FakeServer();
+        Device pc = new(server), phone = new(server);
+        phone.Add("RBLX", 1);
+        await phone.Sync();
+        pc.Add("AVGO", 1);
+        await pc.Sync();
+
+        Assert.Equal(["AVGO", "RBLX"], (await phone.Client.PreviewAsync(phone.Store.Load())).Select(i => i.Symbol).Order());
+        Assert.Equal("RBLX", Assert.Single(phone.Store.Load()).Symbol);
+    }
+
+    [Fact]
     public async Task Emptied_note_is_emptied_everywhere()
     {
         var server = new FakeServer();

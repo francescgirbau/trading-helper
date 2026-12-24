@@ -12,6 +12,7 @@ internal sealed class StoredPrices
     public DateTimeOffset FreshUntil { get; set; }
     /// <summary>Quan es va baixar la història sencera per última vegada.</summary>
     public DateTimeOffset FullFetched { get; set; }
+    public bool LastBarMayChange { get; set; }
     public int[] Day { get; set; } = [];
     public double[] Open { get; set; } = [];
     public double[] High { get; set; } = [];
@@ -22,14 +23,14 @@ internal sealed class StoredPrices
 
     public static StoredPrices From(PriceHistory p, DateTimeOffset fetched, DateTimeOffset freshUntil, DateTimeOffset fullFetched) => new()
     {
-        Name = p.Name, Currency = p.Currency, Fetched = fetched, FreshUntil = freshUntil, FullFetched = fullFetched,
+        Name = p.Name, Currency = p.Currency, Fetched = fetched, FreshUntil = freshUntil, FullFetched = fullFetched, LastBarMayChange = p.LastBarMayChange,
         Day = [.. p.Bars.Select(b => b.Date.DayNumber)],
         Open = [.. p.Bars.Select(b => b.Open)], High = [.. p.Bars.Select(b => b.High)], Low = [.. p.Bars.Select(b => b.Low)],
         Close = [.. p.Bars.Select(b => b.Close)], Adjusted = [.. p.Bars.Select(b => b.Adjusted)], Volume = [.. p.Bars.Select(b => b.Volume)],
     };
 
     public PriceHistory ToHistory(string symbol) => new(symbol, Name, Currency,
-        [.. Day.Select((d, i) => new Bar(DateOnly.FromDayNumber(d), Close[i], Adjusted[i], High[i], Low[i], Open[i], Volume[i]))]);
+        [.. Day.Select((d, i) => new Bar(DateOnly.FromDayNumber(d), Close[i], Adjusted[i], High[i], Low[i], Open[i], Volume[i]))]) { LastBarMayChange = LastBarMayChange };
 
     /// <summary>Null si no hi ha res desat o el fitxer està malmès: aleshores es torna a baixar tot.</summary>
     public static async Task<StoredPrices?> LoadAsync(string path, CancellationToken ct)
@@ -74,6 +75,9 @@ internal readonly record struct Session(DateTimeOffset Start, DateTimeOffset End
     /// <summary>Yahoo va uns minuts endarrerit i encara ajusta el tancament una estona.</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromMinutes(30);
 
+    /// <summary>Entre l'obertura i una estona després del tancament, l'últim preu encara no és definitiu.</summary>
+    public bool IsLive(DateTimeOffset fetched) => fetched >= Start && fetched < End + Settle;
+
     /// <summary>Amb la borsa tancada els preus no canvien, i no cal tornar-los a demanar fins que obri. Amb la borsa oberta, cada hora.</summary>
     public DateTimeOffset FreshUntil(DateTimeOffset fetched)
     {
@@ -86,6 +90,6 @@ internal readonly record struct Session(DateTimeOffset Start, DateTimeOffset End
             if (End - Start < TimeSpan.FromHours(20))
                 while (opens.ToOffset(Offset).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) opens = opens.AddDays(1);
         }
-        return fetched < Start || fetched >= End + Settle ? opens > hour ? opens : hour : hour;
+        return !IsLive(fetched) && opens > hour ? opens : hour;
     }
 }

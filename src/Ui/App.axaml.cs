@@ -13,6 +13,19 @@ public class App : Application
     /// <summary>Com s'actualitza el programa en aquest sistema. Null si no s'ha instal·lat amb l'instal·lador.</summary>
     public static IUpdater? Updater { get; set; }
 
+    /// <summary>Es crida quan hi ha idees per vigilar, perquè el sistema demani permís per avisar. Null si no pot avisar amb el programa tancat.</summary>
+    public static Action? Watching { get; set; }
+
+    private static MainViewModel? _shared;
+
+    /// <summary>Ensenya les idees amb els preus d'ara. Es crida en tocar una notificació; si el programa s'acaba d'obrir, ja ho fa <see cref="Start"/>.</summary>
+    public static void ShowIdeas()
+    {
+        if (_shared is not { } main) return;
+        main.SelectedTab = 0;
+        if (main.Ideas.RefreshCommand.CanExecute(null)) main.Ideas.RefreshCommand.Execute(null);
+    }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -26,16 +39,15 @@ public class App : Application
                 break;
             case IActivityApplicationLifetime android:
                 // Android pot tornar a crear la pantalla (en girar-la, per exemple): les dades són sempre les mateixes.
-                MainViewModel? shared = null;
                 android.MainViewFactory = () =>
                 {
-                    if (shared is null)
+                    if (_shared is null)
                     {
-                        shared = CreateMain();
-                        shared.Company.RangeIndex = 0; // en una pantalla estreta, amb més mesos les veles queden massa primes
-                        Start(shared);
+                        _shared = CreateMain();
+                        _shared.Company.RangeIndex = 0; // en una pantalla estreta, amb més mesos les veles queden massa primes
+                        Start(_shared);
                     }
-                    return new MobileView { DataContext = shared };
+                    return new MobileView { DataContext = _shared };
                 };
                 break;
         }
@@ -44,6 +56,7 @@ public class App : Application
 
     private static void Start(MainViewModel main)
     {
+        main.Ideas.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IdeasViewModel.IsWatching) && main.Ideas.IsWatching) Watching?.Invoke(); };
         main.Ideas.RefreshCommand.Execute(null);
         main.Update.CheckCommand.Execute(null);
         // El programa pot quedar-se obert molts dies.
@@ -52,10 +65,20 @@ public class App : Application
 
     private static MainViewModel CreateMain()
     {
+        var s = Services.Open();
+        return new(s.Data, s.Store, s.Notes, s.Sync, s.Seen, Updater);
+    }
+}
+
+/// <summary>Les dades de la persona en aquest dispositiu. Les obre la pantalla i, a Android, també la comprovació en segon pla.</summary>
+public sealed record Services(IMarketData Data, IdeaStore Store, InvestingNotes Notes, SyncClient Sync, SeenAlerts Seen)
+{
+    public static Services Open()
+    {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TradingHelper");
         var store = new IdeaStore(Path.Combine(folder, "idees.json"));
         var notes = new InvestingNotes(Path.Combine(folder, "investing.json"));
         var sync = new SyncClient(new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, store, notes, Path.Combine(folder, "sincronitzacio.txt"));
-        return new(new YahooData(YahooData.CreateHttpClient(), Path.Combine(folder, "cache")), store, notes, sync, Updater);
+        return new(new YahooData(YahooData.CreateHttpClient(), Path.Combine(folder, "cache")), store, notes, sync, new(Path.Combine(folder, "avisos.json")));
     }
 }
