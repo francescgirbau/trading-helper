@@ -51,6 +51,7 @@ El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, 
 - Els preus i comptes surten de Yahoo Finance, que no és una API oficial i pot canviar o limitar peticions. Tot l'accés és a `src/Core/YahooData.cs`.
 - Els preus es desen a la carpeta `cache` de cada aparell. Amb la borsa tancada no es tornen a demanar i, amb la borsa oberta, com a molt un cop per hora i només l'últim mes. Es baixa tota la història si hi ha hagut un dividend o un split, si falten dies o un cop al mes. Els comptes es guarden 3 dies. Sense connexió es fa servir el que hi ha desat, i el programa ho diu.
 - Idees per vigilar: compta el preu de tancament, no si el toca durant el dia. El programa només ho mira quan és obert o es prem «Actualitza».
+- Moviment inusual (`src/Core/DayMove.cs`): l'última sessió s'ha mogut almenys 3 vegades el que es mou de mitjana en un dia, segons les 14 sessions anteriors. Amb la borsa oberta compta el que s'ha mogut fins ara. No diu si és bo o dolent, ni cap a on anirà el preu.
 - Les idees es desen a `%LocalAppData%\TradingHelper\idees.json` i les gràfiques a la subcarpeta `grafiques`, només al teu ordinador.
 - InvestingPro: el Fair Value i la nota de salut s'apunten a mà (pestanya Empresa) i es desen a `investing.json`. El programa no llegeix res del web d'Investing.com, que no permet extreure'n dades automàticament.
 - Seguiment dels plans: si un mateix dia es toquen l'stop i l'objectiu, compta l'stop. El dia del missatge no compta.

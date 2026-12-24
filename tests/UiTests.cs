@@ -111,9 +111,10 @@ public class UiTests
             Assert.Equal("Nivell", main.Ideas.Detail!.EntryLabel);
             var bars = main.Ideas.SelectedRow.Bars!;
             var start = bars.Last(b => b.Date < main.Ideas.SelectedRow.Date).Close;
+            main.Ideas.Detail.SideIndex = bars[^1].Close < start ? 1 : 0;
             main.Ideas.Detail.Entry = ((start + bars[^1].Close) / 2).ToString("0.00", Format.Catalan);
             await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
-            Assert.StartsWith("SHOP ", main.Ideas.Alerts);
+            Assert.Matches("SHOP (és|va)", main.Ideas.Alerts);
             await main.Ideas.Detail!.SetChart(window.CaptureRenderedFrame()!);
             Shot("7-vigilar");
             main.Ideas.OpenCommand.Execute(null);
@@ -124,13 +125,15 @@ public class UiTests
             main.SelectedTab = 0;
             main.Ideas.Detail!.DirectionIndex = 0;
             await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
-            Assert.Equal("", main.Ideas.Alerts);
+            Assert.DoesNotContain("SHOP és", main.Ideas.Alerts);
+            Assert.DoesNotContain("SHOP va", main.Ideas.Alerts);
 
             main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
             main.Ideas.OpenCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
+            Assert.Contains("vegades el que es mou", main.Company.MoveText);
             Assert.Equal(5, main.Company.Backtests.Count);
             Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
             Assert.Equal(126, main.Company.Candles.Sessions);

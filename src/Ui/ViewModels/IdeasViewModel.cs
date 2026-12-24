@@ -150,7 +150,7 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private IdeaDetailViewModel? _detail;
     [ObservableProperty] private DateTime? _defaultDate = DateTime.Today;
     [ObservableProperty] private string _message = "";
-    /// <summary>Les idees per vigilar que ja han passat el nivell.</summary>
+    /// <summary>Les idees per vigilar que ja han passat el nivell i les accions amb un moviment inusual.</summary>
     [ObservableProperty] private string _alerts = "";
     [ObservableProperty] private bool _hasFound;
     [ObservableProperty] private bool _isEmpty;
@@ -216,7 +216,8 @@ public partial class IdeasViewModel : ObservableObject
         Authors.Clear();
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
         SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
-        Alerts = string.Join("\n", rows.Select(r => r.Alert).OfType<string>());
+        Alerts = string.Join("\n", rows.Select(r => r.Alert).OfType<string>()
+            .Concat(rows.Where(r => r.Bars is not null).DistinctBy(r => r.Symbol).Select(r => MoveTexts.Alert(r.Symbol, r.Bars!, DateOnly.FromDateTime(DateTime.Today))).OfType<string>()));
         Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
     }
 

@@ -60,6 +60,8 @@ public sealed class Idea
     public string Text { get; set; } = "";
     /// <summary>Preu d'entrada o, si la idea és per vigilar, el nivell que ha de passar.</summary>
     public double? Entry { get; set; }
+    /// <summary>En una idea per vigilar, si el nivell s'ha de passar cap avall. Normalment s'espera que el superi.</summary>
+    public bool WatchBelow { get; set; }
     public double? Stop { get; set; }
     public double? Target { get; set; }
     /// <summary>Nom del fitxer de la gràfica, dins de la carpeta de gràfiques.</summary>

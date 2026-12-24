@@ -126,7 +126,8 @@
                     <StackPanel><TextBlock Text="Idea"/><ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}"/></StackPanel>
                     <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto">
                       <TextBlock Text="{Binding EntryLabel}"/><TextBox Grid.Row="1" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/>
-                      <TextBlock Grid.Column="2" Text="Stop" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="2" IsVisible="{Binding !IsWatch}" Text="{Binding Stop}" TextInputOptions.ContentType="Number"/>
+                      <TextBlock Grid.Column="2" Grid.ColumnSpan="3" Text="Avisa'm si tanca" IsVisible="{Binding IsWatch}"/><ComboBox Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" MinHeight="44" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:IdeaDetailViewModel.Sides}" SelectedIndex="{Binding SideIndex}" IsVisible="{Binding IsWatch}"/>
+                              <TextBlock Grid.Column="2" Text="Stop" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="2" IsVisible="{Binding !IsWatch}" Text="{Binding Stop}" TextInputOptions.ContentType="Number"/>
                       <TextBlock Grid.Column="4" Text="Objectiu" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="4" IsVisible="{Binding !IsWatch}" Text="{Binding Target}" TextInputOptions.ContentType="Number"/>
                     </Grid>
                     <StackPanel><TextBlock Text="Qui"/><TextBox Text="{Binding Author}"/></StackPanel>
@@ -172,6 +173,7 @@
               <StackPanel Spacing="4">
                 <TextBlock Classes="h1 onbrand" TextWrapping="Wrap" Text="{Binding Title}"/>
                 <TextBlock Classes="onbrand" TextWrapping="Wrap" Text="{Binding Summary}"/>
+                <TextBlock Classes="onbrand" FontSize="13" TextWrapping="Wrap" Text="{Binding MoveText}"/>
               </StackPanel>
             </Border>
             <ContentControl Content="{Binding Investing}">
