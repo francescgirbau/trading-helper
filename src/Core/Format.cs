@@ -16,6 +16,14 @@ public static class Format
     /// <summary>Amb el mes en lletres, perquè es vegi si el dia i el mes s'han llegit bé.</summary>
     public static string LongDate(DateOnly d) => $"{d.Day} {Month(d)} {d.Year}";
 
+    /// <summary>Avís per quan es fan servir dades desades, amb la data de les més antigues. Buit si totes estan al dia.</summary>
+    public static string SavedNotice(params IEnumerable<DateTimeOffset?> saved)
+    {
+        if (saved.Min() is not { } oldest) return "";
+        var t = oldest.ToLocalTime();
+        return $"No he pogut actualitzar les dades. Faig servir les desades: les més antigues són del {LongDate(DateOnly.FromDateTime(t.DateTime))} a les {t:HH:mm}.";
+    }
+
     private static CultureInfo CreateCulture()
     {
         // Explícit perquè el resultat no depengui de les dades de cultura de cada Windows.

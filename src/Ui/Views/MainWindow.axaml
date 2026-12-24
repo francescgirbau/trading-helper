@@ -83,14 +83,19 @@
               </StackPanel>
               <TextBlock Classes="h2" VerticalAlignment="Center" Text="Com han anat les idees"/>
             </DockPanel>
-            <TextBlock Grid.Row="1" Classes="muted" Margin="0,6" Text="{Binding Message}"/>
+            <StackPanel Grid.Row="1">
+              <TextBlock Classes="muted" Margin="0,6" Text="{Binding Message}"/>
+              <Border Background="#E3EEFC" BorderBrush="#257DE0" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" Margin="0,0,0,8" IsVisible="{Binding Alerts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
+              </Border>
+            </StackPanel>
             <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" DoubleTapped="OnIdeaDoubleTapped">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Símbol" Binding="{Binding Symbol}" Width="90"/>
                 <DataGridTextColumn Header="Qui" Binding="{Binding Author}" Width="90"/>
                 <DataGridTextColumn Header="Data" Binding="{Binding DateText}" Width="105" SortMemberPath="Date"/>
                 <DataGridTextColumn Header="Idea" Binding="{Binding Direction}" Width="85"/>
-                <v:ToneColumn Header="Pla" Binding="{Binding PlanText}" Width="150"/>
+                <v:ToneColumn Header="Pla" Binding="{Binding PlanText}" Width="170"/>
                 <v:ToneColumn Header="Acció" Binding="{Binding StockText}" Width="85" SortMemberPath="Stock"/>
                 <v:ToneColumn Header="Índex" Binding="{Binding IndexText}" Width="85"/>
                 <v:ToneColumn Header="Avantatge" Binding="{Binding EdgeText}" Width="112" SortMemberPath="Edge"/>
@@ -127,7 +132,7 @@
                             <Button Content="Tria un fitxer" Click="OnPickChart"/>
                           </StackPanel>
                           <Panel Background="White">
-                            <Image Source="{Binding Chart}" Stretch="Uniform"/>
+                            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Chart}" Stretch="Uniform"/>
                             <TextBlock Classes="muted" Margin="16" TextAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNull}}"
                                        Text="Al Discord, fes clic dret a la imatge i tria «Copia la imatge». Després prem «Enganxa la gràfica»."/>
                           </Panel>
@@ -141,16 +146,20 @@
                             <TextBlock Classes="muted" Text="{Binding DailyText}"/>
                             <TextBlock Classes="muted" Text="{Binding LevelsText}"/>
                             <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock VerticalAlignment="Center" Text="Idea"/>
+                              <ComboBox Name="DirectionBox" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}"/>
+                            </StackPanel>
                             <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,Auto">
-                              <TextBlock Text="Entrada"/><TextBox Grid.Row="1" Text="{Binding Entry}"/>
-                              <TextBlock Grid.Column="2" Text="Stop"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}"/>
-                              <TextBlock Grid.Column="4" Text="Objectiu"/><TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Target}"/>
+                              <TextBlock Text="{Binding EntryLabel}"/><TextBox Grid.Row="1" Text="{Binding Entry}"/>
+                              <TextBlock Grid.Column="2" Text="Stop" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}" IsVisible="{Binding !IsWatch}"/>
+                              <TextBlock Grid.Column="4" Text="Objectiu" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Target}" IsVisible="{Binding !IsWatch}"/>
                               <TextBlock Grid.Column="6" Text="Qui"/><TextBox Grid.Row="1" Grid.Column="6" Text="{Binding Author}"/>
                             </Grid>
                             <WrapPanel ItemSpacing="8" LineSpacing="8">
-                              <Button Classes="accent" Content="Desa el pla" Command="{Binding SaveCommand}"/>
-                              <Button Content="Entrada a 10 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
-                              <Button Content="Entrada a 21 setmanes" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
+                              <Button Classes="accent" Content="Desa els canvis" Command="{Binding SaveCommand}"/>
+                              <Button Content="Entrada a 10 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
+                              <Button Content="Entrada a 21 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
                               <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
                             </WrapPanel>
                             <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}"/>
@@ -204,6 +213,24 @@
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
               </ContentControl>
+              <ItemsControl ItemsSource="{Binding SharedIdeas}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SharedIdea">
+                    <Border Classes="panel" Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="*,16,2*">
+                        <StackPanel Spacing="6">
+                          <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding Title}"/>
+                          <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
+                          <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanDetail}"/>
+                        </StackPanel>
+                        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Grid.Column="2" MaxHeight="460" Stretch="Uniform" Source="{Binding Chart}"/>
+                        <TextBlock Grid.Column="2" Classes="muted" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNull}}"
+                                   Text="Aquesta idea no té gràfica. La pots afegir a «Idees», triant-la a la llista."/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <Grid ColumnDefinitions="*,16,*">
                 <Border Classes="panel" VerticalAlignment="Top">
                 <ItemsControl ItemsSource="{Binding Checks}">
@@ -224,11 +251,14 @@
                 </Border>
                 <Border Grid.Column="2" Classes="panel" VerticalAlignment="Top">
                 <StackPanel>
-                  <TextBlock Classes="h2" Text="Preu, mitjanes, suports i resistències, últim any"/>
-                  <v:LineChart Height="320" Decimals="2" Series="{Binding AveragesChart}" Levels="{Binding Levels}"/>
+                  <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding RangeIndex}"/>
+                    <TextBlock Classes="h2" VerticalAlignment="Center" Text="Preu, volum, suports i resistències"/>
+                  </DockPanel>
+                  <v:CandleChart Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
                   <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding LevelsText}"/>
                   <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-                  <TextBlock Classes="muted" Text="EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock Classes="muted" Text="Cada vela és un dia: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>

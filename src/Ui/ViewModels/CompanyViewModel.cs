@@ -30,7 +30,7 @@ public sealed record BacktestRow(BacktestResult Result)
     public int Trades => Result.Trades;
 }
 
-public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : ObservableObject
+public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Func<string, IReadOnlyList<Bar>, IReadOnlyList<SharedIdea>>? ideasAbout = null) : ObservableObject
 {
     private CancellationTokenSource? _running;
 
@@ -42,8 +42,11 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     [ObservableProperty] private InvestingViewModel? _investing;
     [ObservableProperty] private string _backtestNote = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _priceChart = [];
-    [ObservableProperty] private IReadOnlyList<ChartSeries> _averagesChart = [];
-    [ObservableProperty] private IReadOnlyList<PriceLevel> _levels = [];
+    [ObservableProperty] private CandleData? _candles;
+    /// <summary>Les idees desades sobre aquesta empresa.</summary>
+    [ObservableProperty] private IReadOnlyList<SharedIdea> _sharedIdeas = [];
+    /// <summary>Posició a <see cref="Ranges"/>.</summary>
+    [ObservableProperty] private int _rangeIndex = 1;
     [ObservableProperty] private string _levelsText = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
@@ -75,7 +78,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
             if (cts.IsCancellationRequested) return;
 
             Show(prices, fundamentals, index, benchmark);
-            Message = warning.Trim();
+            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt)} {warning.Trim()}".Trim();
         }
         catch (DataException e) when (!cts.IsCancellationRequested) { Message = e.Message; }
         catch (OperationCanceledException) { /* s'ha demanat una altra empresa */ }
@@ -99,9 +102,11 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
         var series = new List<ChartSeries> { Rebased(prices.Symbol, bars, from, 0) };
         if (index is not null) series.Add(Rebased(Benchmarks.NameOf(benchmark), index.Bars, from, 1));
         PriceChart = series;
-        AveragesChart = Averages(prices.Symbol, bars);
-        Levels = PriceLevels.Find(bars);
-        LevelsText = LevelTexts.Describe(Levels, bars[^1].Close);
+        var levels = PriceLevels.Find(bars);
+        SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
+        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
+        Candles = new(bars, MovingAverage.Daily(bars), levels, Sessions[RangeIndex], watched);
+        LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
 
         Backtests.Clear();
         if (Backtester.HasEnoughData(bars))
@@ -118,6 +123,14 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
         HasResult = true;
     }
 
+    public static string[] Ranges { get; } = ["3 mesos", "6 mesos", "1 any"];
+    private static readonly int[] Sessions = [63, 126, 252];
+
+    partial void OnRangeIndexChanged(int value)
+    {
+        if (Candles is { } c && value >= 0) Candles = c with { Sessions = Sessions[value] };
+    }
+
     partial void OnSelectedBacktestChanged(BacktestRow? value)
     {
         if (value is null) return;
@@ -128,21 +141,6 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes) : 
     }
 
     private static List<ChartPoint> Curve(BacktestResult r) => r.Curve.Select(p => new ChartPoint(p.Date, p.Value * 100)).ToList();
-
-    /// <summary>L'últim any de preus amb les mitjanes, que es calculen amb tota la història.</summary>
-    private static List<ChartSeries> Averages(string symbol, IReadOnlyList<Bar> bars)
-    {
-        var from = bars[^1].Date.AddYears(-1);
-        var start = bars.TakeWhile(b => b.Date < from).Count();
-        var chart = new List<ChartSeries> { new(symbol, bars.Skip(start).Select(b => new ChartPoint(b.Date, b.Close)).ToList(), 0) };
-        foreach (var average in MovingAverage.Daily(bars))
-        {
-            var points = Enumerable.Range(start, bars.Count - start).Where(i => average.Values[i] is not null)
-                .Select(i => new ChartPoint(bars[i].Date, average.Values[i]!.Value)).ToList();
-            chart.Add(new(average.Name, points, chart.Count));
-        }
-        return chart;
-    }
 
     private static ChartSeries Rebased(string name, IReadOnlyList<Bar> bars, DateOnly from, int slot)
     {

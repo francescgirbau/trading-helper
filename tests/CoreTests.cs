@@ -141,7 +141,7 @@ public class YahooTests
 {
     internal const string Prices = """
     {"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","gmtoffset":-18000,"longName":"Apple Inc."},
-    "timestamp":[1767364200,1767623400,1767709800,1767733200],"indicators":{"quote":[{"close":[100.0,null,110.0,111.0]}],"adjclose":[{"adjclose":[99.0,null,109.0,110.0]}]}}],"error":null}}
+    "timestamp":[1767364200,1767623400,1767709800,1767733200],"indicators":{"quote":[{"open":[98.0,null,112.0,112.0],"close":[100.0,null,110.0,111.0],"volume":[1500,null,1000,2000]}],"adjclose":[{"adjclose":[99.0,null,109.0,110.0]}]}}],"error":null}}
     """;
 
     [Fact]
@@ -149,7 +149,7 @@ public class YahooTests
     {
         var p = YahooData.ParsePrices("AAPL", Prices);
         Assert.Equal("Apple Inc.", p.Name);
-        Assert.Equal([new Bar(new(2026, 1, 2), 100, 99), new Bar(new(2026, 1, 6), 111, 110)], p.Bars);
+        Assert.Equal([new Bar(new(2026, 1, 2), 100, 99, 100, 98, 98, 1500), new Bar(new(2026, 1, 6), 111, 110, 112, 111, 112, 2000)], p.Bars);
     }
 
     [Fact]
@@ -175,6 +175,156 @@ public class YahooTests
     {
         public int Calls;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { Calls++; return Task.FromResult(reply()); }
+    }
+
+    /// <summary>Un Yahoo fals: serveix els dies que se li donen i apunta què se li ha demanat.</summary>
+    private sealed class FakeYahoo : HttpMessageHandler
+    {
+        public List<Bar> Bars = [];
+        public List<string> Ranges { get; } = [];
+        public bool Offline;
+        // Sessió de dimecres 23/12/2026 a Nova York, de 14:30 a 21:00 UTC.
+        public DateTimeOffset Open = new(2026, 12, 23, 14, 30, 0, TimeSpan.Zero);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            if (Offline) throw new HttpRequestException("sense xarxa");
+            var range = r.RequestUri!.Query.Contains("range=1mo") ? "1mo" : "10y";
+            Ranges.Add(range);
+            var bars = range == "1mo" ? Bars.TakeLast(20).ToList() : Bars;
+            string Column(Func<Bar, double> f) => "[" + string.Join(',', bars.Select(b => f(b).ToString("R", System.Globalization.CultureInfo.InvariantCulture))) + "]";
+            var start = Open.ToUnixTimeSeconds();
+            var end = Open.AddHours(6.5).ToUnixTimeSeconds();
+            var stamps = Column(b => new DateTimeOffset(b.Date.ToDateTime(new(14, 30)), TimeSpan.Zero).ToUnixTimeSeconds());
+            var json = $$"""
+            {"chart":{"result":[{"meta":{"currency":"USD","gmtoffset":-18000,"longName":"X","currentTradingPeriod":{"regular":{"start":{{start}},"end":{{end}},"gmtoffset":-18000} } },
+            "timestamp":{{stamps}},
+            "indicators":{"quote":[{"open":{{Column(b => b.Open)}},"high":{{Column(b => b.High)}},"low":{{Column(b => b.Low)}},"close":{{Column(b => b.Close)}},"volume":{{Column(b => b.Volume)}} }],"adjclose":[{"adjclose":{{Column(b => b.Adjusted)}} }]} }],"error":null} }
+            """;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+        }
+    }
+
+    private sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static Bar Day(int daysAgo, double close, double adjusted) =>
+        new(new DateOnly(2026, 12, 23).AddDays(-daysAgo), close, adjusted, close + 2, close - 2, close - 1, 1000 + daysAgo);
+
+    private static (FakeYahoo, Clock, YahooData) Fake(int hour)
+    {
+        var web = new FakeYahoo { Bars = Enumerable.Range(0, 100).Select(i => Day(99 - i, 100 + i, 90 + i)).ToList() };
+        var clock = new Clock(new(2026, 12, 23, hour, 0, 0, TimeSpan.Zero));
+        return (web, clock, new(new HttpClient(web), Directory.CreateTempSubdirectory().FullName, clock));
+    }
+
+    [Fact]
+    public void Watch_idea_waits_for_a_close_beyond_the_level()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        Bar B(int i, double high, double close, double volume) => new(day.AddDays(i), close, close, high, close - 1, close, volume);
+        var before = Enumerable.Range(-60, 60).Select(i => B(i, 171, 170, 100)).ToList();
+        PlanResult Follow(double? level, params Bar[] after) =>
+            TradePlan.Follow(new Idea { Symbol = "X", Date = day, Direction = Direction.Watch, Entry = level }, [.. before, .. after]);
+
+        Assert.Equal(PlanState.NeedsLevel, Follow(null, B(0, 180, 178, 100)).State);
+        Assert.Equal(PlanState.Watching, Follow(175).State);
+        Assert.Equal(PlanState.Watching, Follow(175, B(0, 179, 174, 100)).State); // l'ha tocat, però no hi ha tancat
+        Assert.Equal(new LevelCross(day, true, 2, true, true), Follow(175, B(0, 179, 178, 200)).Cross);
+        Assert.Equal(new LevelCross(day.AddDays(1), true, 3, false, false), Follow(175, B(0, 174, 173, 100), B(1, 179, 178, 300), B(2, 176, 172, 100)).Cross);
+        Assert.Equal(new LevelCross(day, false, 1, true, true), Follow(165, B(0, 170, 160, 100)).Cross);
+        Assert.Null(IdeaTracker.Evaluate(new Idea { Symbol = "X", Date = day.AddDays(-10), Direction = Direction.Watch, Entry = 165 }, before, before));
+    }
+
+    [Theory]
+    [InlineData("$SHOP ¡Interesante punto a vigilar de entrada, pero falta ruptura al alza del nivel para confirmacíon!", Direction.Watch)]
+    [InlineData("$SHOP on my watchlist", Direction.Watch)]
+    [InlineData("Compro $SHOP, cal vigilar el volum", Direction.Bullish)]
+    [InlineData("$SHOP short, a vigilar", Direction.Bearish)]
+    public void Recognizes_watch_ideas(string text, Direction expected) =>
+        Assert.Equal(expected, MessageParser.Parse(text, new(2026, 12, 23), new(2026, 12, 23), new HashSet<string>()).Single().Direction);
+
+    [Fact]
+    public async Task Asks_only_for_recent_days_and_keeps_the_rest()
+    {
+        var (web, clock, yahoo) = Fake(hour: 16);
+        await yahoo.GetPricesAsync("X");
+        clock.Now = clock.Now.AddMinutes(59);
+        await yahoo.GetPricesAsync("X");
+        Assert.Equal(["10y"], web.Ranges);
+
+        // La sessió segueix: canvia l'últim dia i, l'endemà, n'hi ha un de nou.
+        web.Bars[^1] = Day(0, 210, 200);
+        web.Bars.Add(Day(-1, 211, 201));
+        clock.Now = clock.Now.AddHours(24);
+        var p = await yahoo.GetPricesAsync("X");
+        Assert.Equal(["10y", "1mo"], web.Ranges);
+        Assert.Equal(web.Bars, p.Bars);
+        Assert.Null(p.SavedAt);
+    }
+
+    [Fact]
+    public async Task Downloads_everything_again_after_a_dividend_or_a_long_gap()
+    {
+        var (web, clock, yahoo) = Fake(hour: 16);
+        await yahoo.GetPricesAsync("X");
+        web.Bars = web.Bars.Select(b => b with { Adjusted = b.Adjusted * 0.9995 }).ToList();
+        clock.Now = clock.Now.AddHours(2);
+        Assert.Equal(web.Bars, (await yahoo.GetPricesAsync("X")).Bars);
+        Assert.Equal(["10y", "1mo", "10y"], web.Ranges);
+
+        web.Bars.AddRange(Enumerable.Range(1, 25).Select(i => Day(-i, 300, 300)));
+        clock.Now = clock.Now.AddDays(25);
+        Assert.Equal(web.Bars, (await yahoo.GetPricesAsync("X")).Bars);
+        Assert.Equal(["10y", "1mo", "10y", "1mo", "10y"], web.Ranges);
+
+        clock.Now = clock.Now.AddDays(31);
+        await yahoo.GetPricesAsync("X");
+        Assert.Equal("10y", web.Ranges[^1]);
+        Assert.Equal(6, web.Ranges.Count);
+    }
+
+    [Fact]
+    public async Task Without_connection_uses_saved_prices_and_says_so()
+    {
+        var (web, clock, yahoo) = Fake(hour: 16);
+        web.Offline = true;
+        await Assert.ThrowsAsync<DataException>(() => yahoo.GetPricesAsync("X"));
+        web.Offline = false;
+        await yahoo.GetPricesAsync("X");
+        var saved = clock.Now;
+        web.Offline = true;
+        clock.Now = clock.Now.AddDays(2);
+        var p = await yahoo.GetPricesAsync("X");
+        Assert.Equal(web.Bars, p.Bars);
+        Assert.Equal(saved, p.SavedAt);
+        Assert.Contains("23 des. 2026", Format.SavedNotice(null, p.SavedAt));
+        Assert.Equal("", Format.SavedNotice(null, null));
+    }
+
+    [Fact]
+    public async Task Many_requests_at_once_download_only_once()
+    {
+        var (web, _, yahoo) = Fake(hour: 16);
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => yahoo.GetPricesAsync("X")));
+        Assert.Single(web.Ranges);
+    }
+
+    [Theory]
+    [InlineData("2026-12-23T16:00Z", "2026-12-23T17:00Z")] // oberta: al cap d'una hora
+    [InlineData("2026-12-23T21:10Z", "2026-12-23T22:10Z")] // acaba de tancar: el tancament encara pot canviar
+    [InlineData("2026-12-23T22:00Z", "2026-12-24T14:30Z")] // tancada: fins que torni a obrir
+    [InlineData("2026-12-23T08:00Z", "2026-12-23T14:30Z")] // encara no ha obert
+    [InlineData("2026-12-23T14:00Z", "2026-12-23T15:00Z")]
+    [InlineData("2026-12-25T22:00Z", "2026-12-28T14:30Z")] // divendres: fins dilluns
+    public void Does_not_ask_again_while_the_market_is_closed(string fetched, string until)
+    {
+        var now = DateTimeOffset.Parse(fetched, System.Globalization.CultureInfo.InvariantCulture);
+        var open = new DateTimeOffset(2026, 12, now.Day, 14, 30, 0, TimeSpan.Zero);
+        Assert.Equal(DateTimeOffset.Parse(until, System.Globalization.CultureInfo.InvariantCulture), new Session(open, open.AddHours(6.5), TimeSpan.FromHours(-5)).FreshUntil(now));
     }
 
     [Fact]

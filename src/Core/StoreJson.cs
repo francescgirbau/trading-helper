@@ -14,3 +14,6 @@ internal partial class StoreJson : JsonSerializerContext;
 [JsonSerializable(typeof(SyncResponse))]
 [JsonSerializable(typeof(AndroidRelease))]
 internal partial class SyncJson : JsonSerializerContext;
+
+[JsonSerializable(typeof(StoredPrices))]
+internal partial class CacheJson : JsonSerializerContext;

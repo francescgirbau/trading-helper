@@ -3,15 +3,20 @@ using System.Text.Json.Serialization;
 
 namespace TradingHelper.Core;
 
-/// <summary>Tancament diari. <c>Adjusted</c> ja té en compte dividends i splits.</summary>
-public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, double High = 0, double Low = 0)
+/// <summary>Preus d'un dia. <c>Adjusted</c> és el tancament que ja té en compte dividends i splits; els altres, només splits.</summary>
+public readonly record struct Bar(DateOnly Date, double Close, double Adjusted, double High = 0, double Low = 0, double Open = 0, double Volume = 0)
 {
-    // Si falta el màxim o el mínim del dia, val el tancament.
-    public double High { get; init; } = High > 0 ? Math.Max(High, Close) : Close;
-    public double Low { get; init; } = Low > 0 ? Math.Min(Low, Close) : Close;
+    // Si falta l'obertura, el màxim o el mínim del dia, val el tancament.
+    public double Open { get; init; } = Open > 0 ? Open : Close;
+    public double High { get; init; } = High > 0 ? Math.Max(High, Math.Max(Open, Close)) : Math.Max(Open, Close);
+    public double Low { get; init; } = Low > 0 ? Math.Min(Low, Open > 0 ? Math.Min(Open, Close) : Close) : Open > 0 ? Math.Min(Open, Close) : Close;
 }
 
-public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars);
+public sealed record PriceHistory(string Symbol, string Name, string Currency, IReadOnlyList<Bar> Bars)
+{
+    /// <summary>Quan es van baixar, si ara no s'han pogut actualitzar. Null si estan al dia.</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+}
 
 public sealed record YearFigures(DateOnly PeriodEnd)
 {
@@ -28,6 +33,9 @@ public sealed record YearFigures(DateOnly PeriodEnd)
 public sealed record Fundamentals(
     string Symbol, string Currency, IReadOnlyList<YearFigures> Years, double? EarningsPerShare, string EarningsCurrency)
 {
+    /// <summary>Quan es van baixar, si ara no s'han pogut actualitzar. Null si estan al dia.</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+
     /// <summary>PER amb el benefici per acció dels últims dotze mesos. Null si les divises no coincideixen.</summary>
     public double? PriceToEarnings(PriceHistory prices)
     {
@@ -39,7 +47,8 @@ public sealed record Fundamentals(
     }
 }
 
-public enum Direction { Bullish, Bearish }
+/// <summary><c>Watch</c>: encara no diu si pujarà o baixarà, sinó que cal vigilar si el preu passa un nivell.</summary>
+public enum Direction { Bullish, Bearish, Watch }
 
 public sealed class Idea
 {
@@ -49,6 +58,7 @@ public sealed class Idea
     public DateOnly Date { get; set; }
     public Direction Direction { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>Preu d'entrada o, si la idea és per vigilar, el nivell que ha de passar.</summary>
     public double? Entry { get; set; }
     public double? Stop { get; set; }
     public double? Target { get; set; }

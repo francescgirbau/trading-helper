@@ -10,8 +10,8 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, IUpdater? updater = null)
     {
         Update = new UpdateViewModel(updater);
-        Company = new CompanyViewModel(data, notes);
         Ideas = new IdeasViewModel(data, store, notes, sync, OpenCompany);
+        Company = new CompanyViewModel(data, notes, Ideas.About);
         Discover = new DiscoverViewModel(data, OpenCompany);
     }
 

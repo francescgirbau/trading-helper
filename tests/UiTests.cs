@@ -20,11 +20,16 @@ internal sealed class FakeData : IMarketData
     {
         if (symbol == "ZZZZ") throw new DataException("No he trobat cap acció amb el símbol «ZZZZ».");
         var rnd = new Random(symbol.Sum(c => c * 31));
+        var day = new Random(symbol.Length);
         double p = 100, drift = 0.0002 + rnd.NextDouble() * 0.0006;
         var bars = new List<Bar>();
         for (var d = DateOnly.FromDateTime(DateTime.Today).AddYears(-10); d <= DateOnly.FromDateTime(DateTime.Today); d = d.AddDays(1))
             if (d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
-                bars.Add(new(d, p *= 1 + drift + (rnd.NextDouble() - 0.5) * 0.035, p));
+            {
+                var open = p * (1 + (day.NextDouble() - 0.5) * 0.01);
+                p *= 1 + drift + (rnd.NextDouble() - 0.5) * 0.035;
+                bars.Add(new(d, p, p, Math.Max(open, p) * (1 + day.NextDouble() * 0.01), Math.Min(open, p) * (1 - day.NextDouble() * 0.01), open, 2e7 + day.NextDouble() * 5e7));
+            }
         return Task.FromResult(new PriceHistory(symbol, Universe.Find(symbol).Name, "USD", bars));
     }
 
@@ -97,14 +102,42 @@ public class UiTests
             main.Ideas.CloseDetailCommand.Execute(null);
             Assert.Null(main.Ideas.Detail);
 
+            // Una idea per vigilar: es posa el nivell, el preu el passa i surt l'avís; la gràfica es veu a l'empresa.
+            main.Ideas.Pasted = $"Vulcano — {When(30)}\n$SHOP punto a vigilar, falta ruptura del nivel";
+            main.Ideas.SearchCommand.Execute(null);
+            await main.Ideas.SaveCommand.ExecuteAsync(null);
+            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "SHOP");
+            Assert.Equal(("A vigilar", "Falta el nivell"), (main.Ideas.SelectedRow.Direction, main.Ideas.SelectedRow.PlanText));
+            Assert.Equal("Nivell", main.Ideas.Detail!.EntryLabel);
+            var bars = main.Ideas.SelectedRow.Bars!;
+            var start = bars.Last(b => b.Date < main.Ideas.SelectedRow.Date).Close;
+            main.Ideas.Detail.Entry = ((start + bars[^1].Close) / 2).ToString("0.00", Format.Catalan);
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Assert.StartsWith("SHOP ", main.Ideas.Alerts);
+            await main.Ideas.Detail!.SetChart(window.CaptureRenderedFrame()!);
+            Shot("7-vigilar");
+            main.Ideas.OpenCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(Assert.Single(main.Company.SharedIdeas).Chart);
+            Assert.Single(main.Company.Candles!.Watched);
+            Shot("8-empresa-vigilar");
+            main.SelectedTab = 0;
+            main.Ideas.Detail!.DirectionIndex = 0;
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Assert.Equal("", main.Ideas.Alerts);
+
             main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
             main.Ideas.OpenCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Equal(5, main.Company.Backtests.Count);
-            Assert.Equal(["NVDA", "EMA 21", "SMA 50", "SMA 200"], main.Company.AveragesChart.Select(s => s.Name));
-            Assert.All(main.Company.AveragesChart, s => Assert.Equal(main.Company.AveragesChart[0].Points.Count, s.Points.Count));
+            Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
+            Assert.Equal(126, main.Company.Candles.Sessions);
+            main.Company.RangeIndex = 2;
+            Assert.Equal(252, main.Company.Candles.Sessions);
+            Shot("3-empresa-any");
+            main.Company.RangeIndex = 1;
             var investing = main.Company.Investing!;
             investing.FairValue = "x";
             investing.SaveCommand.Execute(null);
@@ -148,6 +181,7 @@ public class UiTests
         {
             var folder = Directory.CreateTempSubdirectory().FullName;
             var main = CreateMain(folder, new NewVersion());
+            main.Company.RangeIndex = 0;
             var view = new MobileView { DataContext = main };
             var window = new Window { Width = 360, Height = 740, Content = view };
             window.Show();
@@ -194,6 +228,9 @@ public class UiTests
 
         static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
     }
+
+    [Theory, InlineData(100368800, "100 M"), InlineData(18022823, "18,0 M"), InlineData(42000, "42 K"), InlineData(950, "950")]
+    public void Volume_is_short(double volume, string expected) => Assert.Equal(expected, CandleChart.Volume(volume));
 
     [Theory, InlineData("+3,2 %", true), InlineData("Stop -4,0 %", false), InlineData("✓ Sí", true), InlineData("✗ No", false), InlineData("Esperant preu", null), InlineData("–", null), InlineData("23-12", null), InlineData("", null)]
     public void Results_are_painted_by_their_sign(string text, bool? good) =>
