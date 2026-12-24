@@ -6,9 +6,10 @@ using TradingHelper.Core;
 
 namespace TradingHelper.App.Views;
 
+/// <param name="Weekly">Cada vela és una setmana, amb la data de l'últim dia.</param>
 /// <param name="Watched">Nivells de les idees per vigilar.</param>
 /// <param name="Bars">Tota la història. El gràfic n'ensenya les últimes <paramref name="Sessions"/>.</param>
-public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions, IReadOnlyList<double> Watched);
+public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions, IReadOnlyList<double> Watched, bool Weekly = false);
 
 /// <summary>Veles japoneses amb mitjanes, suports i resistències i, a sota, el volum. Amb el ratolí o el dit a sobre, ensenya els valors del dia.</summary>
 public sealed class CandleChart : Control
@@ -170,10 +171,12 @@ public sealed class CandleChart : Control
     private void DrawMonths(DrawingContext g, IReadOnlyList<Bar> bars, int first, Func<int, double> x, double y)
     {
         double last = 0;
+        // En un període llarg, només alguns mesos, perquè el nom de cada any sempre hi càpiga.
+        var every = bars[^1].Date.DayNumber - bars[first].Date.DayNumber < 400 ? 1 : Bounds.Width < 520 ? 6 : 3;
         for (var i = first + 1; i < bars.Count; i++)
         {
             var date = bars[i].Date;
-            if (date.Month == bars[i - 1].Date.Month) continue;
+            if (date.Month == bars[i - 1].Date.Month || (date.Month - 1) % every != 0) continue;
             var t = LineChart.Text(date.Month == 1 ? date.Year.ToString(Format.Catalan) : Format.Month(date), LineChart.Muted);
             var left = x(i) - t.Width / 2;
             if (left < last + 8 || left < Left - 8 || left + t.Width > Bounds.Width) continue;
@@ -205,7 +208,7 @@ public sealed class CandleChart : Control
         var change = i > 0 ? $" ({Format.Percent(b.Close / data.Bars[i - 1].Close - 1)})" : "";
         List<(IBrush?, string)> items =
         [
-            (null, Format.Date(b.Date)), (null, $"Obre {Price(b.Open)}"), (null, $"Màx. {Price(b.High)}"), (null, $"Mín. {Price(b.Low)}"),
+            (null, data.Weekly ? $"Setmana fins al {Format.Date(b.Date)}" : Format.Date(b.Date)), (null, $"Obre {Price(b.Open)}"), (null, $"Màx. {Price(b.High)}"), (null, $"Mín. {Price(b.Low)}"),
             (null, $"Tanca {Price(b.Close)}{change}"),
         ];
         if (b.Volume > 0) items.Add((null, $"Volum {Volume(b.Volume)}"));

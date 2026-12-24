@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TradingHelper.Core;
 
 namespace TradingHelper.App.ViewModels;
@@ -19,6 +20,14 @@ public partial class MainViewModel : ObservableObject
     public IdeasViewModel Ideas { get; }
     public CompanyViewModel Company { get; }
     public DiscoverViewModel Discover { get; }
+
+    /// <summary>Des de l'anàlisi, torna a «Idees» amb la idea oberta per canviar-la.</summary>
+    [RelayCommand]
+    private void EditIdea(SharedIdea idea)
+    {
+        SelectedTab = 0;
+        Ideas.EditCommand.Execute(idea.Row);
+    }
 
     private void OpenCompany(string symbol)
     {

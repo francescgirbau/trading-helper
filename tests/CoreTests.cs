@@ -250,6 +250,16 @@ public class YahooTests
     }
 
     [Fact]
+    public void Joins_days_into_weeks()
+    {
+        // Divendres 18/12/2026, i de dilluns a dimecres de la setmana següent.
+        Bar B(int d, double open, double high, double low, double close) => new(new(2026, 12, d), close, close / 2, high, low, open, 100);
+        List<Bar> days = [B(18, 10, 12, 9, 11), B(21, 11, 13, 10, 12), B(22, 12, 20, 11, 14), B(23, 14, 15, 8, 9)];
+        Assert.Equal([B(18, 10, 12, 9, 11), new Bar(new(2026, 12, 23), 9, 4.5, 20, 8, 11, 300)], WeeklyBars.From(days));
+        Assert.Equal([0, 3], WeeklyBars.LastDays(days));
+    }
+
+    [Fact]
     public void Compares_the_last_day_with_the_usual_move()
     {
         var day = new DateOnly(2026, 12, 24);

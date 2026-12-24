@@ -2,7 +2,7 @@
 
 Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees d'accions i descobrir-ne de pròpies.
 
-- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa.
+- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa. Clicar una idea obre l'anàlisi de l'empresa, i «Edita» permet canviar-la.
 - **Empresa**: veles japoneses amb volum, mitjanes, suports i resistències, les idees desades sobre l'empresa amb la seva gràfica, nou comprovacions explicades (creixement, deute, valoració…) i cinc estratègies provades amb fins a deu anys de preus.
 - **Descobrir**: aplica les mateixes comprovacions a tot un sector del S&P 500 o a empreses espanyoles grans.
 

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using TradingHelper.App.ViewModels;
 
 namespace TradingHelper.App.Views;
@@ -41,6 +42,12 @@ public partial class MobileView : UserControl
         else if (main.SelectedTab != 0) main.SelectedTab = 0;
         else return;
         e.Handled = true;
+    }
+
+    /// <summary>Tocar la targeta obre l'empresa, menys si s'ha tocat el botó «Edita».</summary>
+    private void OnIdeaTapped(object? sender, TappedEventArgs e)
+    {
+        if ((e.Source as Visual)?.FindAncestorOfType<Button>(true) is null && (sender as Control)?.DataContext is IdeaRow row) Main?.Ideas.OpenCommand.Execute(row);
     }
 
     private void OnScreenTapped(object? sender, TappedEventArgs e)

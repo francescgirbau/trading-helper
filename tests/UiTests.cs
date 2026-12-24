@@ -122,15 +122,17 @@ public class UiTests
             Assert.NotNull(Assert.Single(main.Company.SharedIdeas).Chart);
             Assert.Single(main.Company.Candles!.Watched);
             Shot("8-empresa-vigilar");
-            main.SelectedTab = 0;
+            main.EditIdeaCommand.Execute(main.Company.SharedIdeas[0]);
             main.Ideas.Detail!.DirectionIndex = 0;
             await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
             Assert.DoesNotContain("SHOP és", main.Ideas.Alerts);
             Assert.DoesNotContain("SHOP va", main.Ideas.Alerts);
 
             main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
-            main.Ideas.OpenCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+            // Clicar la fila obre l'anàlisi; el botó «Edita», el detall.
+            main.Ideas.CloseDetailCommand.Execute(null);
+            Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true }));
+            Assert.Null(main.Ideas.Detail);
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Contains("vegades el que es mou", main.Company.MoveText);
@@ -140,7 +142,19 @@ public class UiTests
             main.Company.RangeIndex = 2;
             Assert.Equal(252, main.Company.Candles.Sessions);
             Shot("3-empresa-any");
+            main.Company.RangeIndex = 3;
+            Assert.True(main.Company.Candles.Weekly);
+            Assert.All(main.Company.Candles.Averages, a => Assert.Equal(main.Company.Candles.Bars.Count, a.Values.Count));
+            Shot("3-empresa-3anys");
             main.Company.RangeIndex = 1;
+            Assert.False(main.Company.Candles.Weekly);
+            Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b is { Content: "Edita la idea", IsEffectivelyVisible: true }));
+            Assert.Equal((0, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
+            main.Ideas.CloseDetailCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b is { Content: "Edita", IsEffectivelyVisible: true, DataContext: IdeaRow { Symbol: "NVDA" } }));
+            Assert.Equal((0, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
+            main.SelectedTab = 1;
             var investing = main.Company.Investing!;
             investing.FairValue = "x";
             investing.SaveCommand.Execute(null);
@@ -205,8 +219,12 @@ public class UiTests
             Assert.True(back.Handled);
             Assert.Null(main.Ideas.Detail);
 
-            main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
-            main.Ideas.OpenCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var name = view.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true });
+            name.BringIntoView();
+            Click(window, name);
+            Assert.Equal((1, "NVDA"), (main.SelectedTab, main.Company.Symbol));
+            Assert.Null(main.Ideas.Detail);
             Shot("m4-empresa");
             Assert.Equal(0, view.FindControl<ScrollViewer>("CompanyScroll")!.Offset.Y);
             var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > 1500);
@@ -230,6 +248,14 @@ public class UiTests
         }, CancellationToken.None);
 
         static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
+    }
+
+    private static void Click(Window window, Control c)
+    {
+        Dispatcher.UIThread.RunJobs();
+        var p = c.TranslatePoint(new(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(p, MouseButton.Left); window.MouseUp(p, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     [Theory, InlineData(100368800, "100 M"), InlineData(18022823, "18,0 M"), InlineData(42000, "42 K"), InlineData(950, "950")]

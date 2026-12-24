@@ -62,21 +62,23 @@
               <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
             </Border>
             <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" Text="Encara no hi ha cap idea. Afegeix-ne una i et diré si hauria guanyat més que comprar l'índex."/>
-            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Background="Transparent" Padding="0">
-              <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="Transparent"/></Style></ListBox.Styles>
-              <ListBox.ItemTemplate>
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:IdeaRow">
-                  <Border Classes="card" BorderBrush="{Binding Stripe}" BorderThickness="5,0,0,0">
+                  <Border Classes="card" Tapped="OnIdeaTapped" BorderBrush="{Binding Stripe}" BorderThickness="5,0,0,0">
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
                       <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding Symbol}"/>
                       <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" v:Tone.Auto="True" Text="{Binding PlanText}"/>
                       <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Text="{Binding Subtitle}"/>
-                      <TextBlock Grid.Row="2" Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding ResultText}"/>
+                      <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,4,0,0">
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="8,0,0,0" Content="Edita" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.EditCommand}" CommandParameter="{Binding}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{Binding ResultText}"/>
+                      </DockPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Classes="h2" Text="A qui val la pena escoltar"/>
             <TextBlock Classes="muted" FontSize="13" Text="L'avantatge és el que hauries guanyat de més que amb l'índex. Amb poques idees, encertar pot ser només sort."/>
             <ItemsControl ItemsSource="{Binding Authors}">
@@ -203,6 +205,7 @@
                       <Image RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Uniform" Source="{Binding Chart}" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                       <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
                       <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanDetail}"/>
+                      <Button Content="Edita la idea" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).EditIdeaCommand}" CommandParameter="{Binding}"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
@@ -231,7 +234,7 @@
             <v:CandleChart Height="420" Data="{Binding Candles}"/>
             <TextBlock TextWrapping="Wrap" Text="{Binding LevelsText}"/>
             <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-            <TextBlock Classes="muted" Text="Cada vela és un dia: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+            <TextBlock Classes="muted" Text="Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
             <TextBlock Classes="h2" TextWrapping="Wrap" Text="100 € invertits al principi, amb dividends"/>
             <v:LineChart Height="260" Series="{Binding PriceChart}"/>
             <TextBlock Classes="h2" TextWrapping="Wrap" Text="Prova amb dades històriques"/>

@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using TradingHelper.App.ViewModels;
 
 namespace TradingHelper.App.Views;
@@ -15,7 +17,12 @@ public partial class MainWindow : Window
         Title = $"Trading Helper {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     }
 
-    private void OnIdeaDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(null);
+    /// <summary>Clicar una fila obre l'empresa. Les capçaleres, que ordenen, i el botó «Edita» fan la seva feina.</summary>
+    private void OnIdeaTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is Visual v && v.FindAncestorOfType<Button>(true) is null && v.FindAncestorOfType<DataGridRow>(true)?.DataContext is IdeaRow row)
+            (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(row);
+    }
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Discover.OpenCommand.Execute(null);
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
     private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);

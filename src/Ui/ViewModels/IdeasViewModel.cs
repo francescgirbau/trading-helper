@@ -263,7 +263,7 @@ public partial class IdeasViewModel : ObservableObject
     [RelayCommand]
     private void CloseDetail() => SelectedRow = null;
 
-    /// <summary>En triar una idea s'obre el detall i, si no s'ha pogut avaluar, es diu per què.</summary>
+    /// <summary>En editar una idea s'obre el detall i, si no s'ha pogut avaluar, es diu per què.</summary>
     partial void OnSelectedRowChanged(IdeaRow? value)
     {
         Detail = value is null ? null : new(value, _store, _notes.Find(value.Symbol), SaveAndRefresh);
@@ -284,8 +284,17 @@ public partial class IdeasViewModel : ObservableObject
         catch (DataException e) { return new(idea, null, e.Message); }
     }
 
+    /// <summary>Clicar una idea obre l'anàlisi de l'empresa. Sense fila, la de la idea que s'està editant.</summary>
     [RelayCommand]
-    private void Open() { if (SelectedRow is { } r) _open(r.Symbol); }
+    private void Open(IdeaRow? row)
+    {
+        if ((row ?? SelectedRow) is not { } r) return;
+        SelectedRow = null;
+        _open(r.Symbol);
+    }
+
+    [RelayCommand]
+    private void Edit(IdeaRow row) => SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == row.Idea.Id);
 
     [RelayCommand]
     private async Task Delete()

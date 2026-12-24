@@ -43,7 +43,7 @@
       <TabControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Background="{StaticResource Brand}"/></ItemsPanelTemplate></TabControl.ItemsPanel>
 
       <TabItem Header="Idees">
-        <Grid DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel" ColumnDefinitions="320,24,*">
+        <Grid DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel" ColumnDefinitions="300,20,*">
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Enganxa missatges del Discord"/>
             <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,4,0,8"
@@ -77,8 +77,6 @@
           <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto,1.3*">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-                <Button Content="Analitza l'empresa" Command="{Binding OpenCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                <Button Classes="danger" Content="Esborra" Command="{Binding DeleteCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                 <Button Content="Actualitza" Command="{Binding RefreshCommand}"/>
               </StackPanel>
               <TextBlock Classes="h2" VerticalAlignment="Center" Text="Com han anat les idees"/>
@@ -89,17 +87,24 @@
                 <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
               </Border>
             </StackPanel>
-            <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" DoubleTapped="OnIdeaDoubleTapped">
+            <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=OneWay}" Tapped="OnIdeaTapped" Cursor="Hand">
               <DataGrid.Columns>
+                <DataGridTemplateColumn Header="" Width="72">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:IdeaRow">
+                      <Button Content="Edita" Padding="10,3" HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas.EditCommand}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Símbol" Binding="{Binding Symbol}" Width="90"/>
-                <DataGridTextColumn Header="Qui" Binding="{Binding Author}" Width="90"/>
+                <DataGridTextColumn Header="Qui" Binding="{Binding Author}" Width="80"/>
                 <DataGridTextColumn Header="Data" Binding="{Binding DateText}" Width="105" SortMemberPath="Date"/>
                 <DataGridTextColumn Header="Idea" Binding="{Binding Direction}" Width="85"/>
-                <v:ToneColumn Header="Pla" Binding="{Binding PlanText}" Width="170"/>
+                <v:ToneColumn Header="Pla" Binding="{Binding PlanText}" Width="165"/>
                 <v:ToneColumn Header="Acció" Binding="{Binding StockText}" Width="85" SortMemberPath="Stock"/>
                 <v:ToneColumn Header="Índex" Binding="{Binding IndexText}" Width="85"/>
                 <v:ToneColumn Header="Avantatge" Binding="{Binding EdgeText}" Width="112" SortMemberPath="Edge"/>
-                <v:ToneColumn Header="Supera l'índex?" Binding="{Binding Status}" Width="*" MinWidth="135"/>
+                <v:ToneColumn Header="Supera?" Binding="{Binding Status}" Width="*" MinWidth="95"/>
               </DataGrid.Columns>
             </DataGrid>
             <TextBlock Grid.Row="2" IsVisible="{Binding IsEmpty}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380" TextAlignment="Center"
@@ -162,6 +167,7 @@
                               <Button Content="Entrada a 10 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
                               <Button Content="Entrada a 21 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
                               <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+                              <Button Classes="danger" Content="Esborra la idea" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas.DeleteCommand}"/>
                             </WrapPanel>
                             <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}"/>
                           </StackPanel>
@@ -224,10 +230,11 @@
                           <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding Title}"/>
                           <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
                           <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanDetail}"/>
+                          <Button Content="Edita la idea" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).EditIdeaCommand}" CommandParameter="{Binding}"/>
                         </StackPanel>
                         <Image RenderOptions.BitmapInterpolationMode="HighQuality" Grid.Column="2" MaxHeight="460" Stretch="Uniform" Source="{Binding Chart}"/>
                         <TextBlock Grid.Column="2" Classes="muted" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNull}}"
-                                   Text="Aquesta idea no té gràfica. La pots afegir a «Idees», triant-la a la llista."/>
+                                   Text="Aquesta idea no té gràfica. La pots afegir amb «Edita la idea»."/>
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -260,7 +267,7 @@
                   <v:CandleChart Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
                   <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding LevelsText}"/>
                   <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-                  <TextBlock Classes="muted" Text="Cada vela és un dia: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock Classes="muted" Text="Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>
