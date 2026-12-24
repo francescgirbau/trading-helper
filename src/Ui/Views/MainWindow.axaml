@@ -11,6 +11,7 @@
     <SolidColorBrush x:Key="TabItemHeaderForegroundSelectedPressed" Color="White"/>
     <SolidColorBrush x:Key="TabItemHeaderSelectedPipeFill" Color="#FFC247"/>
   </Window.Resources>
+  <Panel>
   <DockPanel>
     <Border DockPanel.Dock="Top" Name="UpdateBar" Background="{StaticResource Panel}" Padding="24,8" DataContext="{Binding Update}" x:DataType="vm:UpdateViewModel" IsVisible="{Binding IsAvailable}">
       <DockPanel>
@@ -137,7 +138,7 @@
                             <Button Content="Tria un fitxer" Click="OnPickChart"/>
                           </StackPanel>
                           <Panel Background="White">
-                            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Chart}" Stretch="Uniform"/>
+                            <Image Tapped="OnZoomImage" Cursor="Hand" RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Chart}" Stretch="Uniform"/>
                             <TextBlock Classes="muted" Margin="16" TextAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNull}}"
                                        Text="Al Discord, fes clic dret a la imatge i tria «Copia la imatge». Després prem «Enganxa la gràfica»."/>
                           </Panel>
@@ -232,7 +233,7 @@
                           <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanDetail}"/>
                           <Button Content="Edita la idea" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).EditIdeaCommand}" CommandParameter="{Binding}"/>
                         </StackPanel>
-                        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Grid.Column="2" MaxHeight="460" Stretch="Uniform" Source="{Binding Chart}"/>
+                        <Image Tapped="OnZoomImage" Cursor="Hand" RenderOptions.BitmapInterpolationMode="HighQuality" Grid.Column="2" MaxHeight="460" Stretch="Uniform" Source="{Binding Chart}"/>
                         <TextBlock Grid.Column="2" Classes="muted" IsVisible="{Binding Chart, Converter={x:Static ObjectConverters.IsNull}}"
                                    Text="Aquesta idea no té gràfica. La pots afegir amb «Edita la idea»."/>
                       </Grid>
@@ -264,10 +265,10 @@
                     <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding RangeIndex}"/>
                     <TextBlock Classes="h2" VerticalAlignment="Center" Text="Preu, volum, suports i resistències"/>
                   </DockPanel>
-                  <v:CandleChart Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
+                  <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
                   <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding LevelsText}"/>
                   <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-                  <TextBlock Classes="muted" Text="Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock Classes="muted" Text="Clica la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>
@@ -325,4 +326,6 @@
       </TabItem>
     </TabControl>
   </DockPanel>
+  <v:ZoomView/>
+  </Panel>
 </Window>

@@ -122,6 +122,36 @@ public class UiTests
             Assert.NotNull(Assert.Single(main.Company.SharedIdeas).Chart);
             Assert.Single(main.Company.Candles!.Watched);
             Shot("8-empresa-vigilar");
+
+            // Clicar la gràfica de l'autor l'amplia; la roda l'apropa i Esc la tanca.
+            Click(window, window.GetVisualDescendants().OfType<Image>().First(i => i is { IsEffectivelyVisible: true, Source: Bitmap }));
+            var center = new Point(680, 400);
+            var image = window.GetVisualDescendants().OfType<ZoomImage>().Single();
+            Assert.True(image.IsEffectivelyVisible);
+            window.MouseWheel(center, new Vector(0, 2));
+            Assert.Equal(1.44, image.Scale, 6);
+            Shot("9-zoom-imatge");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(image.IsEffectivelyVisible);
+
+            // La nostra: la roda ensenya menys veles i arrossegar va cap enrere en el temps.
+            var small = window.GetVisualDescendants().OfType<CandleChart>().First(c => c.IsEffectivelyVisible);
+            small.BringIntoView();
+            Click(window, small);
+            var big = window.GetVisualDescendants().OfType<CandleChart>().Single(c => c.CanZoom);
+            Assert.True(big.IsEffectivelyVisible);
+            window.MouseWheel(center, new Vector(0, 3));
+            Assert.Equal(126 / 1.728, big.Window.Count, 6);
+            var back = big.Window.Back;
+            window.MouseDown(center, MouseButton.Left); window.MouseMove(center + new Point(300, 0)); window.MouseUp(center + new Point(300, 0), MouseButton.Left);
+            Assert.True(big.Window.Back > back + 10);
+            Shot("9-zoom-veles");
+            main.Company.RangeIndex = 0;
+            Assert.Equal(new CandleWindow(0, 63), big.Window);
+            main.Company.RangeIndex = 1;
+            Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b is { Content: "Tanca", IsEffectivelyVisible: true }));
+            Assert.Null(main.Zoomed);
             main.EditIdeaCommand.Execute(main.Company.SharedIdeas[0]);
             main.Ideas.Detail!.DirectionIndex = 0;
             await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
@@ -231,6 +261,12 @@ public class UiTests
             Assert.True(scroll.Extent.Width <= 360);
             scroll.Offset = new Vector(0, scroll.Extent.Height * 0.55);
             Shot("m5-grafics");
+            main.ZoomCommand.Execute(null);
+            Shot("m8-zoom");
+            var backFromZoom = new RoutedEventArgs(TopLevel.BackRequestedEvent);
+            window.RaiseEvent(backFromZoom);
+            Assert.Null(main.Zoomed);
+            Assert.Equal(1, main.SelectedTab);
             main.SelectedTab = 2;
             await main.Discover.ScanCommand.ExecuteAsync(null);
             Shot("m6-descobrir");
@@ -256,6 +292,37 @@ public class UiTests
         var p = c.TranslatePoint(new(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
         window.MouseDown(p, MouseButton.Left); window.MouseUp(p, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public void Two_fingers_zoom_and_one_drags()
+    {
+        var pans = new List<Vector>();
+        var zooms = new List<(Point, double)>();
+        var g = new PanZoom(pans.Add, (p, f) => zooms.Add((p, f)));
+        g.Pressed(1, new(100, 100));
+        g.Moved(1, new(103, 100)); // un toc que tremola no arrossega
+        Assert.Empty(pans);
+        g.Moved(1, new(120, 100));
+        Assert.Equal([new Vector(20, 0)], pans);
+        g.Pressed(2, new(220, 100));
+        g.Moved(2, new(320, 100));
+        Assert.Equal([(new Point(220, 100), 2d)], zooms);
+        g.Released(1); g.Released(2);
+        g.Moved(1, new(0, 0));
+        Assert.Equal(2, pans.Count);
+    }
+
+    [Fact]
+    public void Candle_window_keeps_the_pointed_day_and_stays_inside()
+    {
+        Assert.Equal(new CandleWindow(25, 50), new CandleWindow(0, 100).Zoom(0.5, 2, 1000));
+        Assert.Equal(new CandleWindow(0, 50), new CandleWindow(0, 100).Zoom(1, 2, 1000));
+        Assert.Equal(new CandleWindow(0, 1000), new CandleWindow(300, 100).Zoom(0.5, 0.01, 1000));
+        Assert.Equal(15, new CandleWindow(0, 100).Zoom(0.5, 100, 1000).Count);
+        Assert.Equal(new CandleWindow(50, 100), new CandleWindow(0, 100).Pan(0.5, 1000));
+        Assert.Equal(new CandleWindow(900, 100), new CandleWindow(0, 100).Pan(50, 1000));
+        Assert.Equal(new CandleWindow(0, 100), new CandleWindow(0, 100).Pan(-1, 1000));
     }
 
     [Theory, InlineData(100368800, "100 M"), InlineData(18022823, "18,0 M"), InlineData(42000, "42 K"), InlineData(950, "950")]

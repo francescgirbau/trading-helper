@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using TradingHelper.App.ViewModels;
 
@@ -24,6 +25,17 @@ public partial class MainWindow : Window
             (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(row);
     }
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Discover.OpenCommand.Execute(null);
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DataContext is MainViewModel { Zoomed: not null } main) { main.CloseZoomCommand.Execute(null); e.Handled = true; }
+        base.OnKeyDown(e);
+    }
+
+    private void OnZoomCandles(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.ZoomCommand.Execute(null);
+    private void OnZoomImage(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Image)?.Source is Bitmap image) (DataContext as MainViewModel)?.ZoomCommand.Execute(image);
+    }
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
     private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);
     private async void OnPickChart(object? sender, RoutedEventArgs e) => await IdeaActions.PickChart(sender);

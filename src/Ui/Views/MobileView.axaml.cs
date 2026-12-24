@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using TradingHelper.App.ViewModels;
 
@@ -34,11 +35,12 @@ public partial class MobileView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>El botó «enrere» tanca el detall o torna a Idees abans de sortir del programa.</summary>
+    /// <summary>El botó «enrere» tanca la gràfica ampliada o el detall, o torna a Idees abans de sortir del programa.</summary>
     private void OnBack(object? sender, RoutedEventArgs e)
     {
         if (Main is not { } main) return;
-        if (main.SelectedTab == 0 && main.Ideas.Detail is not null) main.Ideas.CloseDetailCommand.Execute(null);
+        if (main.Zoomed is not null) main.CloseZoomCommand.Execute(null);
+        else if (main.SelectedTab == 0 && main.Ideas.Detail is not null) main.Ideas.CloseDetailCommand.Execute(null);
         else if (main.SelectedTab != 0) main.SelectedTab = 0;
         else return;
         e.Handled = true;
@@ -57,6 +59,11 @@ public partial class MobileView : UserControl
         main.Discover.OpenCommand.Execute(null);
     }
 
+    private void OnZoomCandles(object? sender, TappedEventArgs e) => Main?.ZoomCommand.Execute(null);
+    private void OnZoomImage(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Image)?.Source is Bitmap image) Main?.ZoomCommand.Execute(image);
+    }
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
     private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);
     private async void OnPickChart(object? sender, RoutedEventArgs e) => await IdeaActions.PickChart(sender);

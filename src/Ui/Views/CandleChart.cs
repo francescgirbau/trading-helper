@@ -24,18 +24,53 @@ public sealed class CandleChart : Control
     private static readonly Color SupportColor = Color.Parse("#137A3F"), ResistanceColor = Color.Parse("#B3261E");
     private static readonly IBrush LabelBack = new SolidColorBrush(Colors.White, 0.85);
     private const double Left = 48, Right = 12, Bottom = 26, Line = 20;
+    /// <summary>Per a la vista ampliada: la roda, els dits i arrossegar canvien les veles que es veuen.</summary>
+    public static readonly StyledProperty<bool> CanZoomProperty = AvaloniaProperty.Register<CandleChart, bool>(nameof(CanZoom));
+
+    private readonly PanZoom _gestures;
+    private CandleWindow? _window;
     private double? _x;
 
     static CandleChart()
     {
         AffectsRender<CandleChart>(DataProperty);
-        DataProperty.Changed.AddClassHandler<CandleChart>((c, _) => c._x = null);
+        DataProperty.Changed.AddClassHandler<CandleChart>((c, _) => (c._x, c._window) = (null, null));
+    }
+
+    public CandleChart() => _gestures = new(
+        d => Show(Window.Pan(d.X / PlotWidth, Data?.Bars.Count ?? 0)),
+        (p, factor) => Show(Window.Zoom(Math.Clamp((p.X - Left) / PlotWidth, 0, 1), factor, Data?.Bars.Count ?? 0)));
+
+    public bool CanZoom { get => GetValue(CanZoomProperty); set => SetValue(CanZoomProperty, value); }
+
+    private double PlotWidth => Math.Max(1, Bounds.Width - Left - Right);
+    internal CandleWindow Window => _window ?? new(0, Math.Min(Data?.Sessions ?? 0, Data?.Bars.Count ?? 0));
+
+    private void Show(CandleWindow window)
+    {
+        if (Data is null) return;
+        _window = window;
+        InvalidateVisual();
     }
 
     public CandleData? Data { get => GetValue(DataProperty); set => SetValue(DataProperty, value); }
 
-    protected override void OnPointerPressed(PointerPressedEventArgs e) => Point(e);
-    protected override void OnPointerMoved(PointerEventArgs e) => Point(e);
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (CanZoom) _gestures.Pressed(e.Pointer.Id, e.GetPosition(this));
+        Point(e);
+    }
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        if (CanZoom) _gestures.Moved(e.Pointer.Id, e.GetPosition(this));
+        Point(e);
+    }
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) => _gestures.Released(e.Pointer.Id);
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) => _gestures.Released(e.Pointer.Id);
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (CanZoom) _gestures.Wheel(e, this);
+    }
     protected override void OnPointerExited(PointerEventArgs e)
     {
         // Al mòbil, el dia tocat es queda marcat quan s'aixeca el dit.
@@ -49,9 +84,14 @@ public sealed class CandleChart : Control
     {
         g.FillRectangle(Brushes.White, new Rect(Bounds.Size)); // també fa que tot el gràfic rebi el ratolí
         if (Data is not { Bars.Count: > 1 } data) return;
+        // Tot el que hi ha després de l'última vela visible no existeix per al dibuix.
+        var window = Window;
+        var end = data.Bars.Count - (int)Math.Round(window.Back);
+        var count = Math.Clamp((int)Math.Round(window.Count), 2, end);
+        if (end < data.Bars.Count)
+            data = data with { Bars = [.. data.Bars.Take(end)], Averages = [.. data.Averages.Select(a => a with { Values = [.. a.Values.Take(end)] })] };
         var bars = data.Bars;
-        var first = Math.Max(0, bars.Count - data.Sessions);
-        var count = bars.Count - first;
+        var first = end - count;
         var w = Bounds.Width - Left - Right;
         if (w < 50) return;
 
