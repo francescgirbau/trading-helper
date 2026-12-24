@@ -48,6 +48,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
     /// <summary>Posició a <see cref="Ranges"/>.</summary>
     [ObservableProperty] private int _rangeIndex = 1;
     [ObservableProperty] private string _levelsText = "";
+    [ObservableProperty] private string _moveText = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
 
@@ -106,6 +107,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
         double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
         Candles = new(bars, MovingAverage.Daily(bars), levels, Sessions[RangeIndex], watched);
+        MoveText = MoveTexts.Describe(bars);
         LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
 
         Backtests.Clear();

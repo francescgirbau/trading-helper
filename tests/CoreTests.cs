@@ -227,16 +227,52 @@ public class YahooTests
         var day = new DateOnly(2026, 12, 23);
         Bar B(int i, double high, double close, double volume) => new(day.AddDays(i), close, close, high, close - 1, close, volume);
         var before = Enumerable.Range(-60, 60).Select(i => B(i, 171, 170, 100)).ToList();
-        PlanResult Follow(double? level, params Bar[] after) =>
-            TradePlan.Follow(new Idea { Symbol = "X", Date = day, Direction = Direction.Watch, Entry = level }, [.. before, .. after]);
+        PlanResult Follow(double? level, params Bar[] after) => Side(false, level, after);
+        PlanResult Side(bool below, double? level, params Bar[] after) =>
+            TradePlan.Follow(new Idea { Symbol = "X", Date = day, Direction = Direction.Watch, Entry = level, WatchBelow = below }, [.. before, .. after]);
 
         Assert.Equal(PlanState.NeedsLevel, Follow(null, B(0, 180, 178, 100)).State);
         Assert.Equal(PlanState.Watching, Follow(175).State);
         Assert.Equal(PlanState.Watching, Follow(175, B(0, 179, 174, 100)).State); // l'ha tocat, però no hi ha tancat
         Assert.Equal(new LevelCross(day, true, 2, true, true), Follow(175, B(0, 179, 178, 200)).Cross);
         Assert.Equal(new LevelCross(day.AddDays(1), true, 3, false, false), Follow(175, B(0, 174, 173, 100), B(1, 179, 178, 300), B(2, 176, 172, 100)).Cross);
-        Assert.Equal(new LevelCross(day, false, 1, true, true), Follow(165, B(0, 170, 160, 100)).Cross);
+        Assert.Equal(new LevelCross(day, false, 1, true, true), Side(true, 165, B(0, 170, 160, 100)).Cross);
+        Assert.Equal(PlanState.Watching, Side(true, 165, B(0, 179, 178, 100)).State);
+        // SHOP, 23/12/2026: ja havia passat el nivell el dia abans de la idea.
+        before[^1] = B(-1, 177, 176, 200);
+        Assert.Equal(new LevelCross(day.AddDays(-1), true, 2, true, false), Follow(175, B(0, 179, 178, 100), B(1, 184, 180, 100)).Cross);
+        Assert.Equal(new LevelCross(day.AddDays(-1), true, 2, true, true), Follow(175).Cross);
+        Assert.Equal(new LevelCross(day.AddDays(1), true, null, true, true), Follow(175, B(0, 174, 173, 100), B(1, 184, 180, 0)).Cross);
+        // Un cop molt anterior a la idea no compta.
+        (before[^1], before[20]) = (B(-1, 171, 170, 100), B(-40, 181, 180, 100));
+        Assert.Equal(PlanState.Watching, Follow(175, B(0, 171, 170, 100)).State);
         Assert.Null(IdeaTracker.Evaluate(new Idea { Symbol = "X", Date = day.AddDays(-10), Direction = Direction.Watch, Entry = 165 }, before, before));
+    }
+
+    [Fact]
+    public void Compares_the_last_day_with_the_usual_move()
+    {
+        var day = new DateOnly(2026, 12, 24);
+        // 60 dies que pugen i baixen un 1 %, i un últim dia que canvia el que es digui.
+        List<Bar> With(double change, double volume, double dividend = 0)
+        {
+            var bars = new List<Bar>();
+            double p = 100;
+            for (var i = 60; i > 0; i--) bars.Add(new(day.AddDays(-i), p *= i % 2 == 0 ? 1.01 : 0.99, p, Volume: 100));
+            bars.Add(new(day, p * (1 + change - dividend), p * (1 + change), Volume: volume));
+            return bars;
+        }
+        var m = DayMove.Last(With(-0.04, 250))!;
+        Assert.Equal((-0.04, 0.01, 2.5), (Math.Round(m.Change, 9), Math.Round(m.Usual, 9), m.VolumeRatio));
+        Assert.True(m.IsUnusual);
+        Assert.False(DayMove.Last(With(0.02, 100))!.IsUnusual);
+        Assert.False(DayMove.Last(With(0, 100, dividend: 0.05))!.IsUnusual);
+        Assert.Null(DayMove.Last(With(0.02, 100).TakeLast(DayMove.Sessions + 1).ToList()));
+        Assert.Null(DayMove.Last(Enumerable.Range(0, 30).Select(i => new Bar(day.AddDays(i), 50, 50)).ToList()));
+
+        Assert.Contains("-4,0 %, 4,0 vegades", TradingHelper.App.ViewModels.MoveTexts.Alert("X", With(-0.04, 250), day.AddDays(3)));
+        Assert.Null(TradingHelper.App.ViewModels.MoveTexts.Alert("X", With(-0.04, 250), day.AddDays(5)));
+        Assert.Null(TradingHelper.App.ViewModels.MoveTexts.Alert("X", With(0.02, 250), day));
     }
 
     [Theory]

@@ -14,6 +14,13 @@ public sealed record CompanyReport(IReadOnlyList<Check> Checks)
 
 public static class Indicators
 {
+    /// <summary>Volum del dia <paramref name="i"/> respecte de la mitjana de les 50 sessions anteriors. Null si no hi ha dades.</summary>
+    public static double? VolumeRatio(IReadOnlyList<Bar> bars, int i)
+    {
+        var usual = i >= 50 ? bars.Skip(i - 50).Take(50).Average(b => b.Volume) : 0;
+        return usual > 0 && bars[i].Volume > 0 ? bars[i].Volume / usual : null;
+    }
+
     public static double? Average(IReadOnlyList<Bar> bars, int end, int length)
     {
         if (end + 1 < length) return null;

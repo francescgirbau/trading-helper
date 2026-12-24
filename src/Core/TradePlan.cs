@@ -70,23 +70,19 @@ public static partial class TradePlan
 
     /// <summary>
     /// Mira si algun tancament ha passat el nivell. Tocar-lo durant el dia no compta, perquè sovint el preu torna enrere.
-    /// El costat de partida és el del tancament anterior a la idea, i per això el dia de la idea sí que compta.
+    /// Si el dia abans de la idea ja l'havia passat, també es diu, amb la data en què ho va fer.
     /// </summary>
     private static PlanResult Watch(Idea idea, IReadOnlyList<Bar> bars)
     {
         if (idea.Entry is not { } level) return new(PlanState.NeedsLevel);
-        var first = 0;
-        while (first < bars.Count && bars[first].Date < idea.Date) first++;
-        if (first == 0 || first == bars.Count) return new(PlanState.Watching);
-        var up = bars[first - 1].Close <= level;
-        bool Beyond(Bar b) => up ? b.Close > level : b.Close < level;
-        for (var i = first; i < bars.Count; i++)
-        {
-            if (!Beyond(bars[i])) continue;
-            var usual = i >= 50 ? bars.Skip(i - 50).Take(50).Average(b => b.Volume) : 0;
-            return new(PlanState.Crossed, Cross: new(bars[i].Date, up, usual > 0 ? bars[i].Volume / usual : null, Beyond(bars[^1]), i == bars.Count - 1));
-        }
-        return new(PlanState.Watching);
+        bool Beyond(int i) => idea.WatchBelow ? bars[i].Close < level : bars[i].Close > level;
+        // L'última vegada que és a l'altra banda i, des d'allà, el dia que hi va passar.
+        var i = bars.Count - 1;
+        while (i >= 0 && !Beyond(i)) i--;
+        if (i < 0 || (i + 1 < bars.Count && bars[i + 1].Date < idea.Date)) return new(PlanState.Watching);
+        var holds = i == bars.Count - 1;
+        while (i > 0 && Beyond(i - 1)) i--;
+        return new(PlanState.Crossed, Cross: new(bars[i].Date, !idea.WatchBelow, Indicators.VolumeRatio(bars, i), holds, i == bars.Count - 1));
     }
 
     /// <summary>Mitjana exponencial setmanal amb els tancaments sense ajustar, com la solen dibuixar les gràfiques. Inclou la setmana en curs.</summary>

@@ -152,6 +152,7 @@
                             </StackPanel>
                             <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,Auto">
                               <TextBlock Text="{Binding EntryLabel}"/><TextBox Grid.Row="1" Text="{Binding Entry}"/>
+                              <TextBlock Grid.Column="2" Grid.ColumnSpan="3" Text="Avisa'm si tanca" IsVisible="{Binding IsWatch}"/><ComboBox Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:IdeaDetailViewModel.Sides}" SelectedIndex="{Binding SideIndex}" IsVisible="{Binding IsWatch}"/>
                               <TextBlock Grid.Column="2" Text="Stop" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Stop}" IsVisible="{Binding !IsWatch}"/>
                               <TextBlock Grid.Column="4" Text="Objectiu" IsVisible="{Binding !IsWatch}"/><TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Target}" IsVisible="{Binding !IsWatch}"/>
                               <TextBlock Grid.Column="6" Text="Qui"/><TextBox Grid.Row="1" Grid.Column="6" Text="{Binding Author}"/>
@@ -191,6 +192,7 @@
                 <StackPanel Spacing="4">
                   <TextBlock Classes="h1 onbrand" Text="{Binding Title}"/>
                   <TextBlock Classes="onbrand" FontSize="16" TextWrapping="Wrap" Text="{Binding Summary}"/>
+                  <TextBlock Classes="onbrand" TextWrapping="Wrap" Text="{Binding MoveText}"/>
                 </StackPanel>
               </Border>
               <ContentControl Content="{Binding Investing}">
