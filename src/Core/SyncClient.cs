@@ -46,6 +46,25 @@ public sealed class SyncClient(HttpClient http, IdeaStore store, InvestingNotes 
     public async Task SyncAsync(List<Idea> ideas, CancellationToken ct = default)
     {
         if (Code is not { } code) return;
+        var remote = await ExchangeAsync(code, ideas, ct);
+        Merge(ideas, remote.Items);
+        store.Save(ideas);
+        await SyncChartsAsync(code, ideas, remote.Charts.ToHashSet(), ct);
+    }
+
+    /// <summary>
+    /// Les idees tal com quedarien després de sincronitzar, sense desar res en aquest dispositiu. És per a la comprovació
+    /// en segon pla: si hi desés, podria trepitjar el que la persona canvia en aquell moment a la pantalla.
+    /// </summary>
+    public async Task<List<Idea>> PreviewAsync(IEnumerable<Idea> ideas, CancellationToken ct = default)
+    {
+        var merged = ideas.ToList();
+        if (Code is { } code) MergeIdeas(merged, store.LoadDeleted(), (await ExchangeAsync(code, merged, ct)).Items);
+        return merged;
+    }
+
+    private async Task<SyncResponse> ExchangeAsync(SyncCode code, List<Idea> ideas, CancellationToken ct)
+    {
         var items = ideas.Select(i => new SyncItem("idea", i.Id.ToString(), i.Updated, false, JsonSerializer.Serialize(i, StoreJson.Default.Idea)))
             .Concat(store.LoadDeleted().Select(d => new SyncItem("idea", d.Key.ToString(), d.Value, true, "{}")))
             .Concat(notes.All.Select(n => new SyncItem("investing", n.Key, n.Value.Updated, false, JsonSerializer.Serialize(n.Value, StoreJson.Default.InvestingNote))))
@@ -57,23 +76,23 @@ public sealed class SyncClient(HttpClient http, IdeaStore store, InvestingNotes 
         try { remote = JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(ct), SyncJson.Default.SyncResponse); }
         catch (JsonException e) { throw new DataException("El servidor de sincronització ha enviat una resposta que no s'entén.", e); }
         if (remote?.Items is null || remote.Charts is null) throw new DataException("El servidor de sincronització ha enviat una resposta que no s'entén.");
-
-        Merge(ideas, remote.Items);
-        store.Save(ideas);
-        await SyncChartsAsync(code, ideas, remote.Charts.ToHashSet(), ct);
+        return remote;
     }
 
     private void Merge(List<Idea> ideas, List<SyncItem> items)
     {
+        foreach (var item in items.Where(i => i.Kind == "investing"))
+            if (JsonSerializer.Deserialize(item.Json, StoreJson.Default.InvestingNote) is { } note && item.Updated > (notes.All.GetValueOrDefault(item.Id)?.Updated ?? -1))
+                notes.Put(item.Id, note);
         var deleted = store.LoadDeleted();
+        MergeIdeas(ideas, deleted, items);
+        store.SaveDeleted(deleted);
+    }
+
+    private static void MergeIdeas(List<Idea> ideas, Dictionary<Guid, long> deleted, List<SyncItem> items)
+    {
         foreach (var item in items)
         {
-            if (item.Kind == "investing")
-            {
-                if (JsonSerializer.Deserialize(item.Json, StoreJson.Default.InvestingNote) is { } note && item.Updated > (notes.All.GetValueOrDefault(item.Id)?.Updated ?? -1))
-                    notes.Put(item.Id, note);
-                continue;
-            }
             if (item.Kind != "idea" || !Guid.TryParse(item.Id, out var id)) continue;
             var at = ideas.FindIndex(i => i.Id == id);
             if (item.Deleted)
@@ -89,7 +108,6 @@ public sealed class SyncClient(HttpClient http, IdeaStore store, InvestingNotes 
                 deleted.Remove(id);
             }
         }
-        store.SaveDeleted(deleted);
     }
 
     // Cada gràfica nova té un nom nou, i per això n'hi ha prou de mirar quines falten a cada banda.

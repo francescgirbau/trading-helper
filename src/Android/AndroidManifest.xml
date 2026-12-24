@@ -2,5 +2,9 @@
 <!-- allowBackup=false: el codi de sincronització no ha d'anar a la còpia de seguretat del telèfon. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Els tres són per als avisos amb el programa tancat (LevelJob.cs): ensenyar-los, esperar que hi hagi connexió i seguir vigilant després de reiniciar. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application android:label="Trading Helper" android:icon="@mipmap/icon" android:allowBackup="false" />
 </manifest>

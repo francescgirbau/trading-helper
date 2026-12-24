@@ -250,7 +250,7 @@ public class UiTests
     {
         var store = new IdeaStore(Path.Combine(folder, "idees.json"));
         var notes = new InvestingNotes(Path.Combine(folder, "investing.json"));
-        return new(new FakeData(), store, notes, new SyncClient(new HttpClient(), store, notes, Path.Combine(folder, "codi.txt")), updater);
+        return new(new FakeData(), store, notes, new SyncClient(new HttpClient(), store, notes, Path.Combine(folder, "codi.txt")), new SeenAlerts(Path.Combine(folder, "avisos.json")), updater);
     }
 
     private sealed class NewVersion : IUpdater

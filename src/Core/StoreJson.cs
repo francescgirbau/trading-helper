@@ -7,6 +7,7 @@ namespace TradingHelper.Core;
 [JsonSerializable(typeof(List<Idea>))]
 [JsonSerializable(typeof(Dictionary<string, InvestingNote>))]
 [JsonSerializable(typeof(Dictionary<Guid, long>))]
+[JsonSerializable(typeof(Dictionary<Guid, string>))]
 internal partial class StoreJson : JsonSerializerContext;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

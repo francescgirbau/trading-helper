@@ -16,6 +16,12 @@ public sealed record PriceHistory(string Symbol, string Name, string Currency, I
 {
     /// <summary>Quan es van baixar, si ara no s'han pogut actualitzar. Null si estan al dia.</summary>
     public DateTimeOffset? SavedAt { get; init; }
+
+    /// <summary>L'última sessió encara era oberta, o acabava de tancar, quan es van baixar els preus: l'últim preu pot canviar.</summary>
+    public bool LastBarMayChange { get; init; }
+
+    /// <summary>Només les sessions que ja han tancat del tot.</summary>
+    public IReadOnlyList<Bar> ClosedBars => LastBarMayChange ? [.. Bars.SkipLast(1)] : Bars;
 }
 
 public sealed record YearFigures(DateOnly PeriodEnd)

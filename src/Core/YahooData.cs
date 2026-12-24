@@ -70,7 +70,10 @@ public sealed class YahooData : IMarketData
                     prices = ParsePrices(symbol, json);
                     fullFetched = now;
                 }
-                var until = ParseSession(json)?.FreshUntil(now) ?? now.AddHours(1);
+                var session = ParseSession(json);
+                var until = session?.FreshUntil(now) ?? now.AddHours(1);
+                // Si Yahoo no diu l'horari, no podem donar l'últim preu per definitiu.
+                prices = prices with { LastBarMayChange = session?.IsLive(now) ?? true };
                 await SaveAsync(path, JsonSerializer.Serialize(StoredPrices.From(prices, now, until, fullFetched), CacheJson.Default.StoredPrices), ct);
                 File.Delete(PathFor(symbol, "preus")); // el fitxer de les versions anteriors
                 return prices;

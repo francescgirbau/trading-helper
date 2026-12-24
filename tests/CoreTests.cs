@@ -222,6 +222,37 @@ public class YahooTests
     }
 
     [Fact]
+    public async Task Closed_app_warns_once_and_only_after_the_close()
+    {
+        var (web, clock, yahoo) = Fake(hour: 16); // amb la borsa oberta; l'últim preu és 199
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var store = new IdeaStore(Path.Combine(folder, "idees.json"));
+        var sync = new SyncClient(new HttpClient(), store, new(Path.Combine(folder, "investing.json")), Path.Combine(folder, "codi.txt"));
+        var seen = new SeenAlerts(Path.Combine(folder, "avisos.json"));
+        var idea = new Idea { Symbol = "SHOP", Date = new(2026, 12, 20), Direction = Direction.Watch, Entry = 198.5 };
+        store.Save([idea, new() { Symbol = "AVGO", Date = idea.Date, Direction = Direction.Bullish, Entry = 100 }]);
+        Task<IReadOnlyList<LevelAlert>> Check() => new LevelWatcher(yahoo, store, sync, seen).CheckAsync();
+
+        Assert.Empty(await Check());
+        clock.Now = new(2026, 12, 23, 21, 10, 0, TimeSpan.Zero); // acaba de tancar i Yahoo encara pot ajustar el preu
+        Assert.Empty(await Check());
+        clock.Now = new(2026, 12, 23, 22, 15, 0, TimeSpan.Zero);
+        var alert = Assert.Single(await Check());
+        Assert.Equal("SHOP ha passat 198,50", alert.Title);
+        Assert.Equal("Va tancar per sobre del nivell el 23/12/2026. Últim tancament: 199,00 (+0,3 % respecte del nivell).", alert.Text);
+
+        seen.Add(alert);
+        Assert.Empty(await Check());
+        idea.Entry = 198.25; // un altre nivell és un altre avís
+        store.Save([idea]);
+        Assert.Single(await Check());
+
+        web.Offline = true; // sense connexió no falla
+        clock.Now = clock.Now.AddDays(2);
+        Assert.Single(await Check());
+    }
+
+    [Fact]
     public void Watch_idea_waits_for_a_close_beyond_the_level()
     {
         var day = new DateOnly(2026, 12, 23);

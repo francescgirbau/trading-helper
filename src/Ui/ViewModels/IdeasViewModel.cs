@@ -27,7 +27,7 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
     };
 }
 
-public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null)
+public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null, LevelAlert? Crossed = null)
 {
     public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
     public string ResultText => Idea.Direction == Core.Direction.Watch && Bars is not null ? PlanDetail : Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
@@ -35,12 +35,12 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
     /// <summary>El color de la targeta al mòbil: com va la idea o, si té pla, com va el pla.</summary>
     public IBrush Stripe => (Plan is { State: not PlanState.None } ? Plan.State is PlanState.NeedsEntry or PlanState.Waiting ? null : Plan.Return : Outcome?.Edge) switch
     {
-        _ when Plan?.Cross is { } c => c.Holds ? Crossed : Waiting,
+        _ when Plan?.Cross is { } c => c.Holds ? Beyond : Waiting,
         > 0 => Tone.Good,
         < 0 => Tone.Bad,
         _ => Plan?.State is PlanState.NeedsEntry or PlanState.Waiting or PlanState.NeedsLevel or PlanState.Watching ? Waiting : Neutral,
     };
-    private static readonly IBrush Waiting = Brush.Parse("#E0A100"), Neutral = Brush.Parse("#9DB2D3"), Crossed = Brush.Parse("#257DE0");
+    private static readonly IBrush Waiting = Brush.Parse("#E0A100"), Neutral = Brush.Parse("#9DB2D3"), Beyond = Brush.Parse("#257DE0");
 
     private string Level => Idea.Entry!.Value.ToString("N2", Format.Catalan);
     /// <summary>Distància de l'últim preu al nivell.</summary>
@@ -142,6 +142,7 @@ public partial class IdeasViewModel : ObservableObject
     private readonly IdeaStore _store;
     private readonly InvestingNotes _notes;
     private readonly SyncClient _sync;
+    private readonly SeenAlerts _seen;
     private readonly Action<string> _open;
     private readonly List<Idea> _ideas;
 
@@ -152,6 +153,8 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private string _message = "";
     /// <summary>Les idees per vigilar que ja han passat el nivell i les accions amb un moviment inusual.</summary>
     [ObservableProperty] private string _alerts = "";
+    /// <summary>Hi ha alguna idea amb un nivell per vigilar.</summary>
+    [ObservableProperty] private bool _isWatching;
     [ObservableProperty] private bool _hasFound;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private string _syncCode = "";
@@ -159,9 +162,9 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private bool _isSynced;
     [ObservableProperty] private IdeaRow? _selectedRow;
 
-    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, Action<string> open)
+    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, SeenAlerts seen, Action<string> open)
     {
-        (_data, _store, _notes, _sync, _open) = (data, store, notes, sync, open);
+        (_data, _store, _notes, _sync, _seen, _open) = (data, store, notes, sync, seen, open);
         _syncCode = sync.Code?.ToString() ?? "";
         IsSynced = sync.Code is not null;
         _ideas = store.Load();
@@ -218,6 +221,8 @@ public partial class IdeasViewModel : ObservableObject
         SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
         Alerts = string.Join("\n", rows.Select(r => r.Alert).OfType<string>()
             .Concat(rows.Where(r => r.Bars is not null).DistinctBy(r => r.Symbol).Select(r => MoveTexts.Alert(r.Symbol, r.Bars!, DateOnly.FromDateTime(DateTime.Today))).OfType<string>()));
+        _seen.Add(rows.Select(r => r.Crossed).OfType<LevelAlert>()); // ja són a la pantalla: no cal cap notificació
+        IsWatching = _ideas.Any(i => i is { Direction: Direction.Watch, Entry: not null });
         Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
     }
 
@@ -279,7 +284,7 @@ public partial class IdeasViewModel : ObservableObject
             var outcome = IdeaTracker.Evaluate(idea, stock.Bars, index.Bars);
             var plan = TradePlan.Follow(idea, stock.Bars);
             return new(idea, outcome, outcome is null ? idea.Direction == Direction.Watch ? "–" : plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars,
-                new[] { stock.SavedAt, index.SavedAt }.Min());
+                new[] { stock.SavedAt, index.SavedAt }.Min(), LevelAlert.For(idea, stock));
         }
         catch (DataException e) { return new(idea, null, e.Message); }
     }
