@@ -150,6 +150,11 @@ public class UiTests
             Assert.True(big.IsEffectivelyVisible);
             window.MouseWheel(center, new Vector(0, 3));
             Assert.Equal(126 / 1.728, big.Window.Count, 6);
+            // Amagar les bandes no fa perdre el zoom.
+            Click(window, window.GetVisualDescendants().OfType<CheckBox>().Single(b => b is { Content: "Bandes de Bollinger", IsEffectivelyVisible: true } && b.FindAncestorOfType<ZoomView>() is not null));
+            Assert.False(small.ShowBands || big.ShowBands);
+            Assert.Equal(126 / 1.728, big.Window.Count, 6);
+            main.Company.ShowBands = true;
             var back = big.Window.Back;
             window.MouseDown(center, MouseButton.Left); window.MouseMove(center + new Point(300, 0)); window.MouseUp(center + new Point(300, 0), MouseButton.Left);
             Assert.True(big.Window.Back > back + 10);

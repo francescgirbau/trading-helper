@@ -310,9 +310,12 @@
               <ComboBox DockPanel.Dock="Right" MinHeight="44" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding RangeIndex}"/>
               <TextBlock Classes="h2" VerticalAlignment="Center" TextWrapping="Wrap" Text="Preu, volum, suports i resistències"/>
             </DockPanel>
-            <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="420" Data="{Binding Candles}"/>
+            <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="420" Data="{Binding Candles}" ShowBands="{Binding ShowBands}"/>
+            <CheckBox Content="Bandes de Bollinger" IsChecked="{Binding ShowBands}"/>
             <TextBlock TextWrapping="Wrap" Text="{Binding LevelsText}"/>
             <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
+            <TextBlock TextWrapping="Wrap" Text="{Binding BandsText}" IsVisible="{Binding ShowBands}"/>
+            <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.BandsExplanation}" IsVisible="{Binding ShowBands}"/>
             <TextBlock Classes="muted" Text="Toca la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents."/>
             <TextBlock Classes="h2" TextWrapping="Wrap" Text="100 € invertits al principi, amb dividends"/>
             <v:LineChart Height="260" Series="{Binding PriceChart}"/>

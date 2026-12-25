@@ -569,6 +569,22 @@ public class StoreTests
     }
 
     [Fact]
+    public void Bollinger_bands_are_two_deviations_away()
+    {
+        // 19 dies a 100 i un a 120: mitjana 101, desviació √19.
+        var bars = Enumerable.Range(0, 20).Select(i => new Bar(new DateOnly(2026, 1, 1).AddDays(i), i == 19 ? 120 : 100, 50)).ToList();
+        var bands = BollingerBands.Daily(bars);
+        Assert.Equal(20, bands.Upper.Count);
+        Assert.All(bands.Upper.Take(19), v => Assert.Null(v));
+        Assert.Equal(101 + 2 * Math.Sqrt(19), bands.Upper[19]!.Value, 9);
+        Assert.Equal(101 - 2 * Math.Sqrt(19), bands.Lower[19]!.Value, 9);
+        Assert.Equal([null, bands.Upper[19]], bands.At([3, 19]).Upper);
+        Assert.Equal("Bandes de Bollinger: 92,28 i 109,72. El preu és per sobre de la banda de dalt.", TradingHelper.App.ViewModels.LevelTexts.Describe(bands, 120));
+        Assert.Contains("al 50 % del camí", TradingHelper.App.ViewModels.LevelTexts.Describe(bands, 101));
+        Assert.Contains("calen 20 sessions", TradingHelper.App.ViewModels.LevelTexts.Describe(BollingerBands.Daily([bars[0]]), 100));
+    }
+
+    [Fact]
     public void Support_and_resistance_are_where_the_price_turns()
     {
         // Va i ve entre 90 i 110 cada 20 sessions, i acaba a mig camí.
