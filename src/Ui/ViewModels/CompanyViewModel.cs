@@ -60,6 +60,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
 
     public ObservableCollection<CheckRow> Checks { get; } = [];
     public ObservableCollection<BacktestRow> Backtests { get; } = [];
+    public PositionViewModel Position { get; } = new();
     public BreakoutsViewModel Breakouts { get; } = new(data, mySymbols ?? (() => []));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -87,6 +88,9 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
             PriceHistory? fund = null;
             try { if (sector is not null) fund = await data.GetPricesAsync(sector.Fund, cts.Token); }
             catch (DataException e) { warning += $" No he pogut comparar amb el sector: {e.Message}"; }
+            PriceHistory? rate = null;
+            try { if (Money.Of(prices.Currency).EuroRateSymbol is { } pair) rate = await data.GetPricesAsync(pair, cts.Token); }
+            catch (DataException) { /* «Quant comprar» ja diu que falta el canvi */ }
             // A part, perquè al mòbil les proves històriques poden trigar prou per encallar la pantalla.
             var bars = prices.Bars;
             var closed = prices.ClosedBars;
@@ -95,9 +99,10 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
             if (cts.IsCancellationRequested) return;
 
             Show(prices, fundamentals, index, benchmark, tests);
+            Position.Show(prices, SharedIdeas, rate);
             Breakouts.Show(breakouts);
             Compare(prices, index, benchmark, fund, sector);
-            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt, fund?.SavedAt)} {warning.Trim()}".Trim();
+            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt, fund?.SavedAt, rate?.SavedAt)} {warning.Trim()}".Trim();
         }
         catch (DataException e) when (!cts.IsCancellationRequested) { Message = e.Message; }
         catch (OperationCanceledException) { /* s'ha demanat una altra empresa */ }

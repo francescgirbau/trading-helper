@@ -19,6 +19,7 @@ internal sealed class FakeData : IMarketData
     public Task<PriceHistory> GetPricesAsync(string symbol, CancellationToken ct = default)
     {
         if (symbol == "ZZZZ") throw new DataException("No he trobat cap acció amb el símbol «ZZZZ».");
+        if (symbol == "USDEUR=X") return Task.FromResult(new PriceHistory(symbol, "USD/EUR", "EUR", [new(DateOnly.FromDateTime(DateTime.Today), 0.9, 0.9)]));
         var rnd = new Random(symbol.Sum(c => c * 31));
         var day = new Random(symbol.Length);
         double p = 100, drift = 0.0002 + rnd.NextDouble() * 0.0006;
@@ -185,6 +186,16 @@ public class UiTests
             Assert.Equal(["S&P 500", "Tecnologia", "NVDA"], main.Company.Comparison.Select(r => r.Name));
             Assert.Contains("el seu sector", main.Company.ComparisonText);
             Assert.Equal(6, main.Company.Backtests.Count);
+
+            // Quant comprar: s'escriu la sortida i la pèrdua, i surt el resultat sense prémer res.
+            var position = window.GetVisualDescendants().OfType<PositionView>().Single();
+            Box("ExitBox").Text = (main.Company.Candles!.Bars[^1].Close * 0.9).ToString("0.00", Format.Catalan);
+            Box("LossBox").Text = "150";
+            Assert.StartsWith("Com a molt, ", main.Company.Position.Shares);
+            Assert.Contains("USD", main.Company.Position.Detail);
+            position.BringIntoView();
+            Shot("14-quant-comprar");
+            TextBox Box(string name) => position.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == name);
 
             // La prova de ruptures: la d'aquesta empresa i la de totes les de «Idees».
             var breakouts = main.Company.Breakouts;
@@ -420,6 +431,13 @@ public class UiTests
             await main.Company.AnalyzeCommand.ExecutionTask!;
             Assert.Null(main.Ideas.Detail);
             Shot("m4-empresa");
+            main.Company.Position.Exit = (main.Company.Candles!.Bars[^1].Close * 0.9).ToString("0.00", Format.Catalan);
+            main.Company.Position.MaxLoss = "150";
+            Dispatcher.UIThread.RunJobs();
+            view.GetVisualDescendants().OfType<PositionView>().Single().BringIntoView();
+            Shot("m11-quant-comprar");
+            view.FindControl<ScrollViewer>("CompanyScroll")!.Offset = default;
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(0, view.FindControl<ScrollViewer>("CompanyScroll")!.Offset.Y);
             var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > 1500);
             Assert.True(scroll.Extent.Width <= 360);

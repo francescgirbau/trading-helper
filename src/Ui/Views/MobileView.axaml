@@ -299,6 +299,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Border Classes="card"><v:PositionView DataContext="{Binding Position}"/></Border>
             <Border Classes="card" IsVisible="{Binding Comparison.Count}">
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" TextWrapping="Wrap" Text="Puja l'acció o puja tot?"/>
