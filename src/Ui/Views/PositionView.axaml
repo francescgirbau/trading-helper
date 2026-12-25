@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TradingHelper.App.ViewModels"
+             x:Class="TradingHelper.App.Views.PositionView" x:DataType="vm:PositionViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="h2" Text="Quant comprar"/>
+    <TextBlock Classes="muted" Text="{Binding Source}"/>
+    <WrapPanel ItemSpacing="12" LineSpacing="8">
+      <StackPanel Width="140"><TextBlock Text="{Binding EntryLabel}"/><TextBox Name="EntryBox" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/></StackPanel>
+      <StackPanel Width="230"><TextBlock Text="{Binding ExitLabel}"/><TextBox Name="ExitBox" Text="{Binding Exit}" TextInputOptions.ContentType="Number"/></StackPanel>
+      <StackPanel Width="180"><TextBlock Text="{Binding LossLabel}"/><TextBox Name="LossBox" Text="{Binding MaxLoss}" TextInputOptions.ContentType="Number"/></StackPanel>
+    </WrapPanel>
+    <TextBlock Foreground="{StaticResource Danger}" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock Classes="h1" TextWrapping="Wrap" Text="{Binding Shares}" IsVisible="{Binding Shares, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock TextWrapping="Wrap" Text="{Binding GapText}" IsVisible="{Binding GapText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock Classes="muted" FontSize="13" Text="{x:Static vm:PositionViewModel.Explanation}"/>
+    <TextBlock Classes="muted" FontSize="13" Text="{Binding RateText}" IsVisible="{Binding RateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+  </StackPanel>
+</UserControl>
