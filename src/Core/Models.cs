@@ -74,6 +74,12 @@ public sealed class Idea
     public string? Chart { get; set; }
     /// <summary>Dia que la persona va deixar de seguir la idea. Es conserva amb tot, però ja no avisa. Null si la segueix.</summary>
     public DateOnly? StoppedOn { get; set; }
+    /// <summary>
+    /// És de la llista «En espera», no d'«Idees». També porta <see cref="StoppedOn"/>: així les versions antigues del programa
+    /// i l'anàlisi setmanal, que no coneixen aquest camp, tampoc no la segueixen.
+    /// </summary>
+    public bool OnHold { get; set; }
+    [JsonIgnore] public bool IsWaiting => OnHold && StoppedOn is not null;
     /// <summary>Moment de l'últim canvi (mil·lisegons Unix), per saber quina versió és la bona en sincronitzar.</summary>
     public long Updated { get; set; }
     public void Touch() => Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

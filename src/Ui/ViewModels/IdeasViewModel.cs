@@ -184,15 +184,18 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private bool _isSynced;
     [ObservableProperty] private IdeaRow? _selectedRow;
 
-    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, SeenAlerts seen, Action<string> open)
+    public IdeasViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, SeenAlerts seen, Action<string> open, Action show)
     {
         (_data, _store, _notes, _sync, _seen, _open) = (data, store, notes, sync, seen, open);
         _syncCode = sync.Code?.ToString() ?? "";
         IsSynced = sync.Code is not null;
         _ideas = store.Load();
-        IsEmpty = _ideas.Count == 0;
+        IsEmpty = _ideas.All(i => i.IsWaiting);
+        Waiting = new(data, _ideas, store, SaveAndRefresh, () => RefreshCommand.ExecuteAsync(null), idea => { show(); SelectedRow = Find(idea.Id); }, open);
     }
 
+    /// <summary>La llista «En espera».</summary>
+    public WaitingViewModel Waiting { get; }
     public ObservableCollection<FoundIdeaViewModel> Found { get; } = [];
     public ObservableCollection<IdeaRow> Rows { get; } = [];
     /// <summary>Totes les accions, també les que ja no se segueixen: provar una estratègia només amb les bones enganyaria.</summary>
@@ -217,18 +220,30 @@ public partial class IdeasViewModel : ObservableObject
         var added = 0;
         foreach (var idea in Found.Where(f => f.Selected).Select(f => f.ToIdea()))
         {
-            if (_ideas.Any(i => i.Symbol == idea.Symbol && i.Author == idea.Author && i.Date == idea.Date)) continue;
+            if (_ideas.Any(i => !i.IsWaiting && i.Symbol == idea.Symbol && i.Author == idea.Author && i.Date == idea.Date)) continue;
             idea.Touch();
             _ideas.Add(idea);
             added++;
         }
-        _store.Save(_ideas);
+        await FinishFound(added == 1 ? "He desat 1 idea nova." : $"He desat {added} idees noves.");
+    }
+
+    /// <summary>Criden l'atenció, però no és el moment: van a l'altra llista.</summary>
+    [RelayCommand]
+    private async Task SaveWaiting()
+    {
+        var added = Found.Where(f => f.Selected).Select(f => f.ToIdea()).ToList().Count(i => Waiting.Put(i.Symbol, i.Author, i.Date, i.Direction, i.Text));
+        await FinishFound(added switch { 0 => "No he afegit res a «En espera»: ja hi eren.", 1 => "He posat 1 acció a «En espera».", _ => $"He posat {added} accions a «En espera»." });
+    }
+
+    private async Task FinishFound(string message)
+    {
         Found.Clear();
         HasFound = false;
         Pasted = "";
         DefaultDate = _today; // la data triada era per a aquests missatges, no per als pròxims
-        await RefreshCommand.ExecuteAsync(null);
-        if (Message.Length == 0) Message = added == 1 ? "He desat 1 idea nova." : $"He desat {added} idees noves.";
+        await SaveAndRefresh();
+        if (Message.Length == 0) Message = message;
     }
 
     [RelayCommand]
@@ -236,9 +251,11 @@ public partial class IdeasViewModel : ObservableObject
     {
         ShowToday();
         await SyncAsync();
-        IsEmpty = _ideas.Count == 0;
+        IsEmpty = _ideas.All(i => i.IsWaiting);
         Message = IsEmpty ? "" : "Actualitzant preus…";
-        var rows = await Task.WhenAll(_ideas.ToList().Select(EvaluateAsync));
+        var waiting = Waiting.ShowAsync();
+        var rows = await Task.WhenAll(_ideas.Where(i => !i.IsWaiting).ToList().Select(EvaluateAsync));
+        await waiting;
         var selected = SelectedRow?.Idea.Id;
         _all = [.. rows.OrderByDescending(r => r.Date)];
         ShowRows();
@@ -308,7 +325,7 @@ public partial class IdeasViewModel : ObservableObject
 
     /// <summary>Les idees desades sobre una empresa, amb la gràfica i el text de qui les va escriure.</summary>
     public IReadOnlyList<SharedIdea> About(string symbol, IReadOnlyList<Bar> bars) =>
-        [.. _ideas.Where(i => i.Symbol == symbol).OrderByDescending(i => i.Date).Select(i => new SharedIdea(new(i, null, "", TradePlan.Follow(i, bars), bars), _store.LoadChart(i)))];
+        [.. _ideas.Where(i => !i.IsWaiting && i.Symbol == symbol).OrderByDescending(i => i.Date).Select(i => new SharedIdea(new(i, null, "", TradePlan.Follow(i, bars), bars), _store.LoadChart(i)))];
 
     [RelayCommand]
     private void CloseDetail() => SelectedRow = null;
@@ -344,7 +361,9 @@ public partial class IdeasViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Edit(IdeaRow row) => SelectedRow = _all.FirstOrDefault(r => r.Idea.Id == row.Idea.Id);
+    private void Edit(IdeaRow row) => SelectedRow = Find(row.Idea.Id);
+
+    private IdeaRow? Find(Guid id) => _all.FirstOrDefault(r => r.Idea.Id == id);
 
     /// <summary>Les idees es conserven, però ja no avisen ni surten a la llista.</summary>
     [RelayCommand]
@@ -357,6 +376,20 @@ public partial class IdeasViewModel : ObservableObject
         if (SelectedRow is not { } row) return;
         SelectedRow = null;
         await Follow([row], row.IsStopped);
+    }
+
+    /// <summary>
+    /// N'apunta una còpia a «En espera» i deixa de seguir la idea. L'original es conserva i segueix comptant per a l'autor:
+    /// si no, apartar les que van malament faria semblar que encerta més.
+    /// </summary>
+    [RelayCommand]
+    private async Task PutOnHold()
+    {
+        if (SelectedRow is not { } row) return;
+        SelectedRow = null;
+        var added = Waiting.Put(row.Symbol, row.Author, DateOnly.FromDateTime(DateTime.Today), row.Idea.Direction, row.Idea.Text);
+        await Follow([row], false);
+        Message = added ? $"{row.Symbol} ara és a «En espera» i ja no la segueixes a «Idees»." : $"{row.Symbol} ja era a «En espera». Ja no la segueixes a «Idees».";
     }
 
     private async Task Follow(IReadOnlyList<IdeaRow> rows, bool follow)
