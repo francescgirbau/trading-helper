@@ -126,6 +126,7 @@ public class UiTests
             Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(b => b.IsEffectivelyVisible && b.Text == main.Ideas.Alerts));
             Assert.Equal(Tabs.Ideas, main.SelectedTab);
             main.Ideas.OpenCommand.Execute(null);
+            await main.Company.AnalyzeCommand.ExecutionTask!;
             Dispatcher.UIThread.RunJobs();
             Assert.NotNull(Assert.Single(main.Company.SharedIdeas).Chart);
             Assert.Single(main.Company.Candles!.Watched);
@@ -178,11 +179,25 @@ public class UiTests
             Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true }));
             Assert.Null(main.Ideas.Detail);
             Assert.Equal(Tabs.Company, main.SelectedTab);
+            await main.Company.AnalyzeCommand.ExecutionTask!;
             Assert.True(main.Company.HasResult);
             Assert.Contains("vegades el que es mou", main.Company.MoveText);
             Assert.Equal(["S&P 500", "Tecnologia", "NVDA"], main.Company.Comparison.Select(r => r.Name));
             Assert.Contains("el seu sector", main.Company.ComparisonText);
-            Assert.Equal(5, main.Company.Backtests.Count);
+            Assert.Equal(6, main.Company.Backtests.Count);
+
+            // La prova de ruptures: la d'aquesta empresa i la de totes les de «Idees».
+            var breakouts = main.Company.Breakouts;
+            Assert.NotEmpty(breakouts.Verdict);
+            Assert.Equal(3, breakouts.Rows.Count);
+            Assert.NotEmpty(breakouts.Cases);
+            await breakouts.TestAllCommand.ExecuteAsync(null);
+            Assert.StartsWith($"{main.Ideas.Rows.Select(r => r.Symbol).Distinct().Count() - 1} accions provades. Sense prou preus: ZZZZ.", breakouts.AllMessage);
+            Assert.NotEmpty(breakouts.AllVerdict);
+            var panel = window.GetVisualDescendants().OfType<BreakoutsView>().Single();
+            panel.GetVisualDescendants().OfType<Expander>().Single().IsExpanded = true;
+            panel.BringIntoView();
+            Shot("11-ruptures");
             Assert.Equal(["EMA 21", "EMA 50", "EMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
             Assert.Equal(126, main.Company.Candles.Sessions);
             main.Company.RangeIndex = 2;
@@ -272,6 +287,7 @@ public class UiTests
 
             await Press("Deixa de seguir");
             Assert.DoesNotContain(main.Ideas.Rows, r => r.Symbol == "PYPL");
+            Assert.Contains("PYPL", main.Ideas.Symbols);
             Assert.DoesNotContain(main.Ideas.Weak, w => w.Rows[0].Symbol == "PYPL");
             Assert.False(main.Ideas.IsWatching);
             Assert.DoesNotContain("PYPL", main.Ideas.Alerts);
@@ -345,6 +361,7 @@ public class UiTests
             name.BringIntoView();
             Click(window, name);
             Assert.Equal((Tabs.Company, "NVDA"), (main.SelectedTab, main.Company.Symbol));
+            await main.Company.AnalyzeCommand.ExecutionTask!;
             Assert.Null(main.Ideas.Detail);
             Shot("m4-empresa");
             Assert.Equal(0, view.FindControl<ScrollViewer>("CompanyScroll")!.Offset.Y);
@@ -352,6 +369,11 @@ public class UiTests
             Assert.True(scroll.Extent.Width <= 360);
             scroll.Offset = new Vector(0, scroll.Extent.Height * 0.55);
             Shot("m5-grafics");
+            await main.Company.Breakouts.TestAllCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+            scroll.Offset = new Vector(0, scroll.Extent.Height);
+            Assert.True(scroll.Extent.Width <= 360);
+            Shot("m10-ruptures");
             main.ZoomCommand.Execute(null);
             Shot("m8-zoom");
             var backFromZoom = new RoutedEventArgs(TopLevel.BackRequestedEvent);

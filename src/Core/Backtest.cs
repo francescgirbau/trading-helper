@@ -24,6 +24,7 @@ public static class Backtester
         new("Momentum de 12 mesos", "Tens l'acció només si val més que fa un any.",
             bars => Each(bars, i => i >= 252 && bars[i].Adjusted > bars[i - 252].Adjusted)),
         new("Comprar caigudes", "Compres quan cau un 20 % des del màxim de l'últim any i vens quan el recupera.", BuyDips),
+        Breakouts.Strategy,
     ];
 
     public static bool HasEnoughData(IReadOnlyList<Bar> bars) => bars.Count >= Warmup + 252;

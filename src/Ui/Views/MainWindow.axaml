@@ -364,7 +364,7 @@
                 </Border>
               </Grid>
               <TextBlock Classes="muted" Text="Tria una estratègia per veure-la al gràfic. Inclou un cost del 0,1 % per cada compra o venda; no inclou impostos."/>
-              <DataGrid ItemsSource="{Binding Backtests}" SelectedItem="{Binding SelectedBacktest}" Height="210">
+              <DataGrid ItemsSource="{Binding Backtests}" SelectedItem="{Binding SelectedBacktest}" Height="245">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Estratègia" Binding="{Binding Name}"/>
                   <v:ToneColumn Header="Guany anual" Binding="{Binding Annual}"/>
@@ -376,6 +376,7 @@
                   <DataGridTextColumn Header="Com funciona" Binding="{Binding Explanation}" Width="*" MinWidth="300"/>
                 </DataGrid.Columns>
               </DataGrid>
+              <Border Classes="panel"><v:BreakoutsView DataContext="{Binding Breakouts}"/></Border>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

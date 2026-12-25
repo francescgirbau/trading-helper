@@ -195,6 +195,8 @@ public partial class IdeasViewModel : ObservableObject
 
     public ObservableCollection<FoundIdeaViewModel> Found { get; } = [];
     public ObservableCollection<IdeaRow> Rows { get; } = [];
+    /// <summary>Totes les accions, també les que ja no se segueixen: provar una estratègia només amb les bones enganyaria.</summary>
+    public IReadOnlyList<string> Symbols => [.. _all.Select(r => r.Symbol).Distinct()];
     public ObservableCollection<AuthorRow> Authors { get; } = [];
 
     [RelayCommand]

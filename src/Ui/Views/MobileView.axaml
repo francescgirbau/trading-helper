@@ -351,6 +351,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <v:BreakoutsView DataContext="{Binding Breakouts}"/>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
