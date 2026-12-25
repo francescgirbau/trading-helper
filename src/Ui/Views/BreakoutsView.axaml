@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+             x:Class="TradingHelper.App.Views.BreakoutsView" x:DataType="vm:BreakoutsViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="h2" TextWrapping="Wrap" Text="Funciona comprar quan trenca una resistència?"/>
+    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Verdict}"/>
+    <v:TradesTable HorizontalAlignment="Left" Rows="{Binding Rows}"/>
+    <TextBlock TextWrapping="Wrap" Text="{Binding HoldText}" IsVisible="{Binding HoldText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock Classes="muted" FontSize="13" Text="{x:Static vm:BreakoutsViewModel.Explanation}"/>
+    <Expander Header="Veure cada ruptura amb molt volum" HorizontalAlignment="Stretch" IsVisible="{Binding Cases.Count}">
+      <ItemsControl ItemsSource="{Binding Cases}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:BreakoutRow">
+            <Grid ColumnDefinitions="92,*,72" Margin="0,4">
+              <TextBlock Text="{Binding Date}"/>
+              <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Detail}"/>
+              <TextBlock Grid.Column="2" TextAlignment="Right" v:Tone.Auto="True" Text="{Binding Return}"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Expander>
+    <TextBlock Classes="h2" Margin="0,8,0,0" TextWrapping="Wrap" Text="Amb totes les meves accions"/>
+    <TextBlock Classes="muted" Text="Una sola acció té poques ruptures. Ajuntant les de totes les que tens a «Idees» hi ha més casos i el resultat és més fiable."/>
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button Classes="accent" Content="Prova-ho amb totes" Command="{Binding TestAllCommand}"/>
+      <Button Content="Atura" Command="{Binding TestAllCancelCommand}" IsVisible="{Binding TestAllCommand.IsRunning}"/>
+    </WrapPanel>
+    <TextBlock Classes="muted" Text="{Binding AllMessage}" IsVisible="{Binding AllMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding AllVerdict}" IsVisible="{Binding AllVerdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <v:TradesTable HorizontalAlignment="Left" Rows="{Binding AllRows}"/>
+    <TextBlock TextWrapping="Wrap" Text="{Binding AllHoldText}" IsVisible="{Binding AllHoldText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+  </StackPanel>
+</UserControl>
