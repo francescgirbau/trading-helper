@@ -97,7 +97,7 @@
                 <v:ToneColumn Header="Tendència" Binding="{Binding TrendText}" SortMemberPath="TrendValue" Width="150"/>
               </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Classes="muted" Text="Cada nom és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. La gràfica petita són els últims 6 mesos. La tendència és alcista si el preu és per sobre de la seva mitjana de 200 sessions, i baixista si és per sota. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
+            <TextBlock Classes="muted" Text="Cada nom és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. La gràfica petita són els últims 6 mesos. La tendència és alcista si el preu és per sobre de la seva EMA de 200 sessions, i baixista si és per sota. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -334,7 +334,7 @@
                   <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
                   <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding LevelsText}"/>
                   <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-                  <TextBlock Classes="muted" Text="Clica la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock Classes="muted" Text="Clica la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents."/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>

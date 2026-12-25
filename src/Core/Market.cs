@@ -18,13 +18,12 @@ public sealed record Sector(string Key, string Name, string Fund)
 }
 
 /// <summary>El que ha canviat un preu, amb dividends. Null si no hi ha prou sessions.</summary>
-/// <param name="Trend">Distància del preu a la mitjana de les últimes 200 sessions.</param>
+/// <param name="Trend">Distància del preu a l'EMA de 200 sessions.</param>
 public sealed record Moves(double? Day, double? Week, double? Month, double? Year, double? Trend)
 {
     public static Moves Of(IReadOnlyList<Bar> bars) => new(
         Indicators.Change(bars, 1), Indicators.Change(bars, 5), Indicators.Change(bars, 21), Indicators.Change(bars, 252),
-        // La mateixa mitjana que la comprovació «Tendència» de l'empresa.
-        bars.Count >= 200 ? bars[^1].Close / bars.TakeLast(200).Average(b => b.Close) - 1 : null);
+        Indicators.Trend(bars));
 }
 
 public static class MarketSummary
@@ -37,7 +36,7 @@ public static class MarketSummary
     {
         if (market.Month is not { } m) return "";
         var text = $"En un mes, el S&P 500 ha fet {Format.Percent(m)}";
-        text += market.Trend is { } t ? $" i és {(t >= 0 ? "per sobre" : "per sota")} de la mitjana de 200 sessions." : ".";
+        text += market.Trend is { } t ? $" i és {(t >= 0 ? "per sobre" : "per sota")} de l'EMA de 200 sessions." : ".";
         var known = sectors.Where(s => s.Moves.Month is not null).OrderByDescending(s => s.Moves.Month).ToList();
         if (known.Count < 2) return text;
         return text + $" Pugen {known.Count(s => s.Moves.Month > 0)} dels {known.Count} sectors. " +

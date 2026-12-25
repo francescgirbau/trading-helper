@@ -17,10 +17,10 @@ public static class Backtester
     [
         new("Comprar i mantenir", "Compres el primer dia i no toques res. És el llistó que han de superar les altres.",
             bars => Enumerable.Repeat(true, bars.Count).ToArray()),
-        new("SMA de 200 sessions", "Tens l'acció només mentre el preu és per sobre de la seva mitjana simple de 200 sessions.",
-            bars => Each(bars, i => bars[i].Adjusted > Indicators.Average(bars, i, 200))),
-        new("Creuament SMA 50/200", "Tens l'acció mentre la mitjana simple de 50 sessions és per sobre de la de 200.",
-            bars => Each(bars, i => Indicators.Average(bars, i, 50) > Indicators.Average(bars, i, 200))),
+        new("EMA de 200 sessions", "Tens l'acció només mentre el preu és per sobre de la seva mitjana exponencial de 200 sessions.",
+            bars => { var slow = Ema(bars, 200); return Each(bars, i => bars[i].Adjusted > slow[i]); }),
+        new("Creuament EMA 50/200", "Tens l'acció mentre la mitjana exponencial de 50 sessions és per sobre de la de 200.",
+            bars => { var (fast, slow) = (Ema(bars, 50), Ema(bars, 200)); return Each(bars, i => fast[i] > slow[i]); }),
         new("Momentum de 12 mesos", "Tens l'acció només si val més que fa un any.",
             bars => Each(bars, i => i >= 252 && bars[i].Adjusted > bars[i - 252].Adjusted)),
         new("Comprar caigudes", "Compres quan cau un 20 % des del màxim de l'últim any i vens quan el recupera.", BuyDips),
@@ -60,6 +60,8 @@ public static class Backtester
 
         double Annual(int a, int b) => Indicators.Annualized(curve[b].Item2 / curve[a].Item2 - 1, curve[a].Item1, curve[b].Item1);
     }
+
+    private static double?[] Ema(IReadOnlyList<Bar> bars, int length) => Indicators.Ema([.. bars.Select(b => b.Adjusted)], length);
 
     private static bool[] Each(IReadOnlyList<Bar> bars, Func<int, bool> test) => Enumerable.Range(0, bars.Count).Select(test).ToArray();
 

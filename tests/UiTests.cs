@@ -176,7 +176,7 @@ public class UiTests
             Assert.Equal(["S&P 500", "Tecnologia", "NVDA"], main.Company.Comparison.Select(r => r.Name));
             Assert.Contains("el seu sector", main.Company.ComparisonText);
             Assert.Equal(5, main.Company.Backtests.Count);
-            Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
+            Assert.Equal(["EMA 21", "EMA 50", "EMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
             Assert.Equal(126, main.Company.Candles.Sessions);
             main.Company.RangeIndex = 2;
             Assert.Equal(252, main.Company.Candles.Sessions);

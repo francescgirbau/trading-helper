@@ -34,7 +34,7 @@ public class MarketTests
     public void Summary_says_how_many_sectors_rise()
     {
         var text = MarketSummary.Describe(Month(0.02, -0.01), [(Sector.All[0], Month(-0.03)), (Sector.All[7], Month(0.05)), (Sector.All[2], Month(null))]);
-        Assert.Equal("En un mes, el S&P 500 ha fet +2,0 % i és per sota de la mitjana de 200 sessions. Pugen 1 dels 2 sectors. El que va millor és Energia (+5,0 %) i el que va pitjor, Tecnologia (-3,0 %).", text);
+        Assert.Equal("En un mes, el S&P 500 ha fet +2,0 % i és per sota de l'EMA de 200 sessions. Pugen 1 dels 2 sectors. El que va millor és Energia (+5,0 %) i el que va pitjor, Tecnologia (-3,0 %).", text);
         Assert.Equal("", MarketSummary.Describe(Month(null), []));
     }
 
