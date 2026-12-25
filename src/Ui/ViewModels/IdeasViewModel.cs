@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
@@ -163,6 +162,7 @@ public partial class IdeasViewModel : ObservableObject
     private readonly Action<string> _open;
     private readonly List<Idea> _ideas;
     private IReadOnlyList<IdeaRow> _all = [];
+    private DateTime _today = DateTime.Today;
 
     [ObservableProperty] private string _pasted = "";
     [ObservableProperty] private string _defaultAuthor = "";
@@ -203,10 +203,10 @@ public partial class IdeasViewModel : ObservableObject
     private void Search()
     {
         Found.Clear();
+        ShowToday();
         var today = DateOnly.FromDateTime(DateTime.Today);
         var date = DefaultDate is { } d ? DateOnly.FromDateTime(d) : today;
-        var monthFirst = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern.StartsWith('M');
-        foreach (var f in MessageParser.Parse(Pasted, date, today, Universe.KnownSymbols, monthFirst, DefaultAuthor.Trim())) Found.Add(new(f));
+        foreach (var f in MessageParser.Parse(Pasted, date, today, Universe.KnownSymbols, DefaultAuthor.Trim())) Found.Add(new(f));
         HasFound = Found.Count > 0;
         Message = HasFound ? "" : "No hi he trobat cap acció. Escriu els símbols amb $ al davant (per exemple $AAPL) o amb la borsa (SAN.MC).";
     }
@@ -226,6 +226,7 @@ public partial class IdeasViewModel : ObservableObject
         Found.Clear();
         HasFound = false;
         Pasted = "";
+        DefaultDate = _today; // la data triada era per a aquests missatges, no per als pròxims
         await RefreshCommand.ExecuteAsync(null);
         if (Message.Length == 0) Message = added == 1 ? "He desat 1 idea nova." : $"He desat {added} idees noves.";
     }
@@ -233,6 +234,7 @@ public partial class IdeasViewModel : ObservableObject
     [RelayCommand]
     private async Task Refresh()
     {
+        ShowToday();
         await SyncAsync();
         IsEmpty = _ideas.Count == 0;
         Message = IsEmpty ? "" : "Actualitzant preus…";
@@ -252,6 +254,13 @@ public partial class IdeasViewModel : ObservableObject
         _seen.Add(rows.Select(r => r.Crossed).OfType<LevelAlert>()); // ja són a la pantalla: no cal cap notificació
         IsWatching = _ideas.Any(i => i is { Direction: Direction.Watch, Entry: not null, StoppedOn: null });
         Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
+    }
+
+    /// <summary>El programa pot estar dies obert, sobretot al mòbil: si ningú ha triat cap data, la que surt ha de ser la d'avui.</summary>
+    private void ShowToday()
+    {
+        if (DefaultDate == _today) DefaultDate = DateTime.Today;
+        _today = DateTime.Today;
     }
 
     private void ShowRows()

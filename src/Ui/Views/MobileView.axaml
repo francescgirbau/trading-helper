@@ -212,6 +212,7 @@
                     <TextBlock Classes="muted" Text="{Binding LevelsText}"/>
                     <TextBlock Classes="muted" Text="{Binding InvestingText}" IsVisible="{Binding InvestingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <StackPanel><TextBlock Text="Idea"/><ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{x:Static vm:FoundIdeaViewModel.Directions}" SelectedIndex="{Binding DirectionIndex}"/></StackPanel>
+                    <StackPanel><TextBlock Text="Data"/><CalendarDatePicker SelectedDate="{Binding Date}" CustomDateFormatString="dd/MM/yyyy" SelectedDateFormat="Custom" MinHeight="44" HorizontalAlignment="Stretch"/></StackPanel>
                     <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto">
                       <TextBlock Text="{Binding EntryLabel}"/><TextBox Grid.Row="1" Text="{Binding Entry}" TextInputOptions.ContentType="Number"/>
                       <TextBlock Grid.Column="2" Grid.ColumnSpan="3" Text="Avisa'm si tanca" IsVisible="{Binding IsWatch}"/><ComboBox Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" MinHeight="44" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:IdeaDetailViewModel.Sides}" SelectedIndex="{Binding SideIndex}" IsVisible="{Binding IsWatch}"/>

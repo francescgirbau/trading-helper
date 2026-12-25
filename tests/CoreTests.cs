@@ -7,8 +7,8 @@ namespace TradingHelper.Tests;
 public class ParserTests
 {
     private static readonly DateOnly Today = new(2026, 12, 22);
-    private static IReadOnlyList<FoundIdea> Parse(string t, bool monthFirst = false) =>
-        MessageParser.Parse(t, Today, Today, Universe.KnownSymbols, monthFirst);
+    private static IReadOnlyList<FoundIdea> Parse(string t) =>
+        MessageParser.Parse(t, Today, Today, Universe.KnownSymbols);
 
     [Fact]
     public void Reads_author_date_and_symbol()
@@ -20,14 +20,24 @@ public class ParserTests
         Assert.Equal(("SAN.MC", "Anna", Today), (r[2].Symbol, r[2].Author, r[2].Date));
     }
 
-    [Fact] public void American_dates() => Assert.Equal(new DateOnly(2026, 11, 10), Parse("Marc — 11/10/2026 3:41 PM\n$NVDA", true)[0].Date);
+    [Fact] public void American_dates() => Assert.Equal(new DateOnly(2026, 11, 10), Parse("Marc — 11/10/2026 3:41 PM\n$NVDA")[0].Date);
     [Fact] public void Impossible_order_is_swapped() => Assert.Equal(new DateOnly(2026, 11, 20), Parse("Marc — 11/20/26, 3:41 PM\n$NVDA")[0].Date);
-    [Theory, InlineData(false), InlineData(true)]
-    public void Date_order_comes_from_the_text_not_from_windows(bool windowsMonthFirst)
+    [Theory]
+    [InlineData("Domingo, 20 de septiembre de 2026 15:41")]
+    [InlineData("diumenge, 20 de setembre del 2026 a les 15:41")]
+    [InlineData("20 set. 2026 15:41")]
+    [InlineData("Sunday, September 20, 2026 3:41 PM")]
+    [InlineData("2026-09-20 15:41")]
+    [InlineData("20/9/26, 15:41")]
+    public void Dates_in_other_formats(string when) => Assert.Equal(new DateOnly(2026, 9, 20), Parse($"Marc — {when}\n$NVDA")[0].Date);
+
+    [Fact]
+    public void Date_order_comes_from_the_text()
     {
-        Assert.Equal(new DateOnly(2026, 6, 5), Parse("A — 05/06/2026 15:41\n$NVDA\nB — 24/08/2026 15:41\n$AMD", windowsMonthFirst)[0].Date);
-        Assert.Equal(new DateOnly(2026, 5, 6), Parse("A — 05/06/2026 3:41 PM\n$NVDA", windowsMonthFirst)[0].Date);
-        Assert.Equal(new DateOnly(2026, 11, 12), Parse("A — 11/12/2026 15:41\n$NVDA\nB — 11/13/2026 15:41\n$AMD", windowsMonthFirst)[0].Date);
+        Assert.Equal(new DateOnly(2026, 6, 5), Parse("A — 05/06/2026 15:41\n$NVDA\nB — 24/08/2026 15:41\n$AMD")[0].Date);
+        Assert.Equal(new DateOnly(2026, 11, 5), Parse("A — 05/11/2026 15:41\n$NVDA")[0].Date);
+        Assert.Equal(new DateOnly(2026, 5, 6), Parse("A — 05/06/2026 3:41 PM\n$NVDA")[0].Date);
+        Assert.Equal(new DateOnly(2026, 11, 12), Parse("A — 11/12/2026 15:41\n$NVDA\nB — 11/13/2026 15:41\n$AMD")[0].Date);
     }
 
     [Fact] public void Dollar_amounts_and_unknown_words_are_ignored() => Assert.Empty(Parse("HOLA, val $150 i puja, WOW"));
