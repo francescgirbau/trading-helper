@@ -14,6 +14,7 @@ public partial class IdeaDetailViewModel : ObservableObject
     private readonly Func<Task> _changed;
 
     [ObservableProperty] private string _author;
+    [ObservableProperty] private DateTime? _date;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWatch), nameof(EntryLabel))] private int _directionIndex;
     /// <summary>Posició a <see cref="Sides"/>.</summary>
     [ObservableProperty] private int _sideIndex;
@@ -29,6 +30,7 @@ public partial class IdeaDetailViewModel : ObservableObject
         (_row, _store, _changed) = (row, store, changed);
         var idea = row.Idea;
         _author = idea.Author;
+        _date = idea.Date.ToDateTime(default);
         (_entry, _stop, _target) = (Show(idea.Entry), Show(idea.Stop), Show(idea.Target));
         _directionIndex = (int)idea.Direction;
         _sideIndex = idea.WatchBelow ? 1 : 0;
@@ -72,10 +74,13 @@ public partial class IdeaDetailViewModel : ObservableObject
             Error = "Els preus han de ser números, per exemple 351,50.";
             return;
         }
+        if (Date is not { } day) { Error = "Falta la data de la idea."; return; }
+        if (day.Date > DateTime.Today) { Error = "La data de la idea no pot ser del futur."; return; }
         if (TradePlan.Validate((Direction)DirectionIndex, entry, stop, target) is { } problem) { Error = problem; return; }
         Error = "";
         var idea = _row.Idea;
         (idea.Author, idea.Direction, idea.Entry, idea.Stop, idea.Target) = (Author.Trim(), (Direction)DirectionIndex, entry, stop, target);
+        idea.Date = DateOnly.FromDateTime(day);
         idea.WatchBelow = SideIndex == 1;
         idea.Touch();
         await _changed();

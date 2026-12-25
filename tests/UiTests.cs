@@ -271,6 +271,58 @@ public class UiTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Changing_the_date_recalculates_the_idea(bool mobile)
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory().FullName;
+            var store = new IdeaStore(Path.Combine(folder, "idees.json"));
+            var wrong = DateOnly.FromDateTime(DateTime.Today);
+            store.Save([new() { Symbol = "NVDA", Author = "Marc", Date = wrong }]);
+            var main = CreateMain(folder);
+            main.SelectedTab = Tabs.Ideas;
+            Window window = mobile ? new Window { Width = 390, Height = 1100, Content = new MobileView { DataContext = main } } : new MainWindow { DataContext = main, Width = 1360, Height = 900 };
+            window.Show();
+            await main.Ideas.RefreshCommand.ExecuteAsync(null);
+            Assert.Null(main.Ideas.Rows[0].Outcome); // amb la data d'avui encara no hi ha res a mesurar
+            Assert.Empty(main.Ideas.Authors);
+            main.Ideas.EditCommand.Execute(main.Ideas.Rows[0]);
+            Dispatcher.UIThread.RunJobs();
+
+            // S'escriu amb el teclat el 5 d'un mes: no s'ha de llegir mai com el mes 5.
+            var right = new DateOnly(wrong.Year - 1, 11, 5);
+            var picker = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.IsEffectivelyVisible && p.DataContext is IdeaDetailViewModel);
+            var box = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.Equal(Format.Date(wrong), box.Text);
+            box.Focus();
+            box.Text = Format.Date(right);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(right.ToDateTime(default), main.Ideas.Detail!.Date);
+            if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) window.CaptureRenderedFrame()!.Save(Path.Combine(shots, $"13-{(mobile ? "mobil" : "pc")}-data.png"), new PngBitmapEncoderOptions());
+
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            var saved = store.Load().Single();
+            Assert.Equal(right, saved.Date);
+            Assert.True(saved.Updated > 0); // així arriba als altres dispositius
+            Assert.True(main.Ideas.Rows[0].Outcome!.Entry > right);
+            Assert.Equal("Marc", Assert.Single(main.Ideas.Authors).Author);
+
+            main.Ideas.Detail!.Date = DateTime.Today.AddDays(1);
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Assert.Contains("futur", main.Ideas.Detail.Error);
+            main.Ideas.Detail.Date = null;
+            await main.Ideas.Detail.SaveCommand.ExecuteAsync(null);
+            Assert.Contains("Falta la data", main.Ideas.Detail.Error);
+            Assert.Equal(right, store.Load().Single().Date);
+            return true;
+        }, default);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Weak_idea_can_be_stopped_and_followed_again(bool mobile)
     {
         using var session = HeadlessUnitTestSession.StartNew(typeof(TestApp));

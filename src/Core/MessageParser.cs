@@ -15,6 +15,20 @@ public static partial class MessageParser
     [GeneratedRegex(@"\b(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})\b")]
     private static partial Regex DatePattern();
 
+    [GeneratedRegex(@"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")]
+    private static partial Regex IsoDate();
+
+    // El mes en lletres, en català, castellà o anglès: «20 de diciembre de 2026», «20 des. 2026», «December 20, 2026».
+    private static readonly string[][] MonthStarts =
+        [["gen", "ene", "jan"], ["feb"], ["mar"], ["abr", "apr"], ["mai", "may"], ["jun"], ["jul"], ["ag", "aug"], ["set", "sep"], ["oct"], ["nov"], ["des", "dic", "dec"]];
+    private const string MonthName = @"(?<m>(?:gen|ene|jan|feb|mar|abr|apr|mai|may|jun|jul|ag|aug|set|sep|oct|nov|des|dic|dec)\p{L}*)\.?";
+
+    [GeneratedRegex(@"\b(?<d>\d{1,2})\s+(?:de\s+|d['’])?" + MonthName + @",?\s+(?:de\s+|del\s+)?(?<y>\d{4})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DayAndMonth();
+
+    [GeneratedRegex(@"\b" + MonthName + @"\s+(?<d>\d{1,2}),?\s+(?<y>\d{4})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex MonthAndDay();
+
     [GeneratedRegex(@"(?<![\w$])\$(?<s>[A-Za-z]{1,5}(?:[.-][A-Za-z]{1,2})?)(?!\w)")]
     private static partial Regex CashTag();
 
@@ -35,14 +49,14 @@ public static partial class MessageParser
     [GeneratedRegex(@"\b(vigil\w+|watch|watching|watchlist|falta (la )?(ruptura|confirmaci\w+))\b", RegexOptions.IgnoreCase)]
     private static partial Regex WatchWords();
 
-    public static IReadOnlyList<FoundIdea> Parse(string text, DateOnly defaultDate, DateOnly today, IReadOnlySet<string> knownSymbols, bool monthFirst = false, string defaultAuthor = "")
+    public static IReadOnlyList<FoundIdea> Parse(string text, DateOnly defaultDate, DateOnly today, IReadOnlySet<string> knownSymbols, string defaultAuthor = "")
     {
         var found = new List<FoundIdea>();
         var author = defaultAuthor;
         var date = defaultDate;
         var body = new List<string>();
         var lines = text.ReplaceLineEndings("\n").Split('\n');
-        monthFirst = GuessMonthFirst(lines, today) ?? monthFirst;
+        var monthFirst = MonthFirst(lines, today);
 
         foreach (var line in lines)
         {
@@ -92,38 +106,45 @@ public static partial class MessageParser
     }
 
     /// <summary>
-    /// Discord escriu les dates segons el seu propi idioma, no el de Windows. Es dedueix de tot el text enganxat:
-    /// un 20/12 o un 12/20 ho aclareixen, i un missatge no pot ser del futur.
+    /// Discord escriu les dates segons el seu propi idioma, no el del dispositiu. Es dedueix de tot el text enganxat:
+    /// un 20/12 o un 12/20 ho aclareixen, un missatge no pot ser del futur i només l'anglès americà fa servir AM i PM.
     /// </summary>
-    private static bool? GuessMonthFirst(IEnumerable<string> lines, DateOnly today)
+    private static bool MonthFirst(IEnumerable<string> lines, DateOnly today)
     {
         var headers = lines.Select(l => Header().Match(l)).Where(m => m.Success).Select(m => m.Groups["when"].Value).ToList();
         foreach (var when in headers)
         {
             if (DatePattern().Match(when) is not { Success: true } m) continue;
-            int a = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), b = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            int a = Number(m.Groups[1]), b = Number(m.Groups[2]);
             if (a > 12) return false;
             if (b > 12) return true;
             if (a == b) continue;
             if (ReadDate(when, today, false) > today) return true;
             if (ReadDate(when, today, true) > today) return false;
         }
-        return headers.Any(w => Regex.IsMatch(w, @"\d\s?[AP]M\b")) ? true : null;
+        return headers.Any(w => Regex.IsMatch(w, @"\d\s?[AP]M\b"));
     }
 
     private static DateOnly? ReadDate(string when, DateOnly today, bool monthFirst)
     {
         if (DatePattern().Match(when) is { Success: true } m)
         {
-            int a = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), b = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-            var year = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
-            if (year < 100) year += 2000;
-            var (day, month) = monthFirst ? (b, a) : (a, b);
+            var (day, month) = monthFirst ? (Number(m.Groups[2]), Number(m.Groups[1])) : (Number(m.Groups[1]), Number(m.Groups[2]));
             if (month > 12) (day, month) = (month, day);
-            if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)) return null;
-            return new DateOnly(year, month, day);
+            var year = Number(m.Groups[3]);
+            return Valid(year < 100 ? year + 2000 : year, month, day);
         }
-        if (Regex.IsMatch(when, @"\b(yesterday|ayer|ahir)\b", RegexOptions.IgnoreCase)) return today.AddDays(-1);
-        return today;
+        if (IsoDate().Match(when) is { Success: true } iso) return Valid(Number(iso.Groups[1]), Number(iso.Groups[2]), Number(iso.Groups[3]));
+        if ((DayAndMonth().Match(when) is { Success: true } d ? d : MonthAndDay().Match(when)) is { Success: true } w)
+        {
+            var name = w.Groups["m"].Value.ToLowerInvariant();
+            return Valid(Number(w.Groups["y"]), Array.FindIndex(MonthStarts, s => s.Any(name.StartsWith)) + 1, Number(w.Groups["d"]));
+        }
+        return Regex.IsMatch(when, @"\b(yesterday|ayer|ahir)\b", RegexOptions.IgnoreCase) ? today.AddDays(-1) : today;
     }
+
+    private static int Number(Group g) => int.Parse(g.Value, CultureInfo.InvariantCulture);
+
+    private static DateOnly? Valid(int year, int month, int day) =>
+        year is >= 1 and <= 9999 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month) ? new(year, month, day) : null;
 }
