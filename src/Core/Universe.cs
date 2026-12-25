@@ -7,7 +7,7 @@ public sealed record Company(string Symbol, string Name, string Sector)
     public bool IsFinancial => Sector == "Financials";
 }
 
-public sealed record ScreenResult(Company Company, CompanyReport Report, double? YearChange, double? PriceToEarnings, DateTimeOffset? SavedAt = null);
+public sealed record ScreenResult(Company Company, CompanyReport Report, double? YearChange, double? PriceToEarnings, PriceSignals Signals, DateTimeOffset? SavedAt = null);
 
 /// <summary>Llistes d'empreses incloses al programa.</summary>
 public static class Universe
@@ -54,7 +54,7 @@ public static class Screener
         var prices = await data.GetPricesAsync(company.Symbol, ct);
         var fundamentals = await data.GetFundamentalsAsync(company.Symbol, ct);
         return new(company, CompanyAnalyzer.Analyze(prices, fundamentals, company.IsFinancial),
-            Indicators.Change(prices.Bars, 252), fundamentals.PriceToEarnings(prices),
+            Indicators.Change(prices.Bars, 252), fundamentals.PriceToEarnings(prices), PriceSignals.Of(prices),
             new[] { prices.SavedAt, fundamentals.SavedAt }.Min());
     }
 }

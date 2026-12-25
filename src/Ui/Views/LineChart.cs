@@ -20,7 +20,8 @@ public sealed class LineChart : Control
 
     private static readonly IBrush[] Colors = [Brush.Parse("#257DE0"), Brush.Parse("#F47230")];
     internal static readonly IBrush Ink = Brush.Parse("#191919"), Muted = Brush.Parse("#5F6368");
-    internal static readonly IPen Grid = new Pen(Brush.Parse("#E3E5E8")), Cross = new Pen(Brush.Parse("#9AA0A6"));
+    // Immutables: un llapis normal només el pot fer servir el fil que l'ha creat, i això feia fallar les proves de tant en tant.
+    internal static readonly IPen Grid = new Pen(Brush.Parse("#E3E5E8")).ToImmutable(), Cross = new Pen(Brush.Parse("#9AA0A6")).ToImmutable();
     private const double Left = 48, Right = 12, Bottom = 26;
     private double? _mouseX;
 

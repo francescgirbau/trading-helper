@@ -18,13 +18,13 @@ public sealed class CandleChart : Control
 
     // La vela que puja és més clara que la que baixa, perquè també es distingeixin sense veure bé els colors.
     private static readonly Color UpColor = Color.Parse("#2FB574"), DownColor = Color.Parse("#B3261E");
-    private static readonly IBrush Up = new SolidColorBrush(UpColor), Down = new SolidColorBrush(DownColor);
-    private static readonly IBrush UpVolume = new SolidColorBrush(UpColor, 0.55), DownVolume = new SolidColorBrush(DownColor, 0.55);
+    private static readonly IBrush Up = new SolidColorBrush(UpColor).ToImmutable(), Down = new SolidColorBrush(DownColor).ToImmutable();
+    private static readonly IBrush UpVolume = new SolidColorBrush(UpColor, 0.55).ToImmutable(), DownVolume = new SolidColorBrush(DownColor, 0.55).ToImmutable();
     private static readonly IBrush[] AverageColors = [Brush.Parse("#F47230"), Brush.Parse("#257DE0"), Brush.Parse("#4A3AA7")];
     private static readonly Color SupportColor = Color.Parse("#137A3F"), ResistanceColor = Color.Parse("#B3261E");
     private static readonly Color BandColor = Color.Parse("#0E7C86");
-    private static readonly IBrush Band = new SolidColorBrush(BandColor), BandFill = new SolidColorBrush(BandColor, 0.07);
-    private static readonly IBrush LabelBack = new SolidColorBrush(Colors.White, 0.85);
+    private static readonly IBrush Band = new SolidColorBrush(BandColor).ToImmutable(), BandFill = new SolidColorBrush(BandColor, 0.07).ToImmutable();
+    private static readonly IBrush LabelBack = new SolidColorBrush(Colors.White, 0.85).ToImmutable();
     private const double Left = 48, Right = 12, Bottom = 26, Line = 20;
     /// <summary>Per a la vista ampliada: la roda, els dits i arrossegar canvien les veles que es veuen.</summary>
     public static readonly StyledProperty<bool> CanZoomProperty = AvaloniaProperty.Register<CandleChart, bool>(nameof(CanZoom));

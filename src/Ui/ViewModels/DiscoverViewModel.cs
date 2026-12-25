@@ -22,10 +22,17 @@ public sealed record ScreenRow(ScreenResult Result)
     public string YearText => Format.Percent(Result.YearChange);
     public double Pe => Result.PriceToEarnings ?? double.PositiveInfinity;
     public string PeText => Result.PriceToEarnings is { } p ? Format.Number(p) : "–";
+    public double High => Result.Signals.FromHigh ?? double.NegativeInfinity;
+    public string HighText => Format.Percent(Result.Signals.FromHigh);
+    public double Rsi => Result.Signals.Rsi ?? double.NegativeInfinity;
+    public string RsiText => Result.Signals.Rsi is { } r ? r.ToString("0", Format.Catalan) : "–";
+    public double Volume => Result.Signals.VolumeRatio ?? double.NegativeInfinity;
+    public string VolumeText => Result.Signals.VolumeRatio is { } v ? $"{Format.Number(v)}×" : "–";
     public string Growth => Value("Creixement de vendes");
     public string Roe => Value("Rendibilitat (ROE)");
     public string Header => $"{Symbol} · {Name}";
     public string Figures => $"Vendes {Growth} · ROE {Roe} · PER {PeText} · Últim any {YearText}";
+    public string SignalFigures => $"Des del màxim {HighText} · RSI {RsiText} · Volum {VolumeText}";
     public string Failed => string.Join(", ", Result.Report.Checks.Where(c => c.Result == CheckResult.Bad).Select(c => c.Title));
 }
 
@@ -38,6 +45,7 @@ public partial class DiscoverViewModel : ObservableObject
     [ObservableProperty] private SectorChoice _sector;
     [ObservableProperty] private decimal? _maximumBad = 2;
     [ObservableProperty] private bool _onlyUptrend;
+    [ObservableProperty] private SignalFilter _signal = SignalFilter.All[0];
     [ObservableProperty] private string _message = "Tria un sector i prem «Busca».";
     [ObservableProperty] private double _progress;
     [ObservableProperty] private ScreenRow? _selectedRow;
@@ -51,6 +59,7 @@ public partial class DiscoverViewModel : ObservableObject
     }
 
     public IReadOnlyList<SectorChoice> Sectors { get; }
+    public IReadOnlyList<SignalFilter> Signals => SignalFilter.All;
     public ObservableCollection<ScreenRow> Rows { get; } = [];
 
     [RelayCommand(IncludeCancelCommand = true)]
@@ -93,6 +102,7 @@ public partial class DiscoverViewModel : ObservableObject
 
     partial void OnMaximumBadChanged(decimal? value) => ApplyFilter();
     partial void OnOnlyUptrendChanged(bool value) => ApplyFilter();
+    partial void OnSignalChanged(SignalFilter value) => ApplyFilter();
 
     private void ApplyFilter()
     {
@@ -101,6 +111,7 @@ public partial class DiscoverViewModel : ObservableObject
         foreach (var r in _all
             .Where(r => r.Report.Bad <= (MaximumBad ?? 9))
             .Where(r => !OnlyUptrend || r.Report.Checks.First(c => c.Title == "Tendència").Result == CheckResult.Good)
+            .Where(r => Signal.Matches(r.Signals))
             .OrderByDescending(r => r.Report.Good).ThenBy(r => r.Report.Bad)) Rows.Add(new(r));
         Message = $"{Rows.Count} de {_all.Count} empreses compleixen els filtres. Són punts de partida per investigar, no recomanacions.";
     }

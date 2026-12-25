@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+        xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views" xmlns:core="using:TradingHelper.Core"
         x:Class="TradingHelper.App.Views.MainWindow" x:DataType="vm:MainViewModel"
         Title="Trading Helper" Width="1360" Height="820" MinWidth="900" MinHeight="600" Background="{StaticResource Canvas}">
   <Window.Resources>
@@ -324,6 +324,23 @@
                   <TextBlock TextWrapping="Wrap" Text="{Binding ComparisonText}"/>
                 </StackPanel>
               </Border>
+              <Border Classes="panel">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Text="Dades clau"/>
+                  <ItemsControl ItemsSource="{Binding Figures}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" ColumnSpacing="16" RowSpacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="core:KeyFigure">
+                        <StackPanel>
+                          <TextBlock Classes="muted" FontSize="13" Text="{Binding Title}"/>
+                          <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Value}"/>
+                          <TextBlock Classes="muted" FontSize="12" Text="{Binding Why}"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
               <Grid ColumnDefinitions="*,16,*">
                 <Border Classes="panel" VerticalAlignment="Top">
                 <ItemsControl ItemsSource="{Binding Checks}">
@@ -384,14 +401,15 @@
 
       <TabItem Header="Descobrir">
         <DockPanel DataContext="{Binding Discover}" x:DataType="vm:DiscoverViewModel">
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12">
+          <WrapPanel DockPanel.Dock="Top" ItemSpacing="12" LineSpacing="8">
             <ComboBox Width="260" ItemsSource="{Binding Sectors}" SelectedItem="{Binding Sector}"/>
             <Button Classes="accent" Content="Busca" Command="{Binding ScanCommand}"/>
             <Button Content="Atura" Command="{Binding ScanCancelCommand}"/>
             <TextBlock VerticalAlignment="Center" Text="Falla com a màxim"/>
             <NumericUpDown Width="120" Minimum="0" Maximum="9" FormatString="0" Value="{Binding MaximumBad}"/>
             <CheckBox Content="Només amb tendència alcista" IsChecked="{Binding OnlyUptrend}"/>
-          </StackPanel>
+            <ComboBox Width="330" ItemsSource="{Binding Signals}" SelectedItem="{Binding Signal}"/>
+          </WrapPanel>
           <ProgressBar DockPanel.Dock="Top" Margin="0,10,0,0" Value="{Binding Progress}" IsVisible="{Binding ScanCommand.IsRunning}"/>
           <DockPanel DockPanel.Dock="Top" Margin="0,8">
             <Button DockPanel.Dock="Right" Content="Analitza l'empresa" Command="{Binding OpenCommand}" IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -406,6 +424,9 @@
               <DataGridTextColumn Header="ROE" Binding="{Binding Roe}"/>
               <DataGridTextColumn Header="PER" Binding="{Binding PeText}" SortMemberPath="Pe"/>
               <v:ToneColumn Header="Últim any" Binding="{Binding YearText}" SortMemberPath="Year"/>
+              <v:ToneColumn Header="Des del màxim" Binding="{Binding HighText}" SortMemberPath="High"/>
+              <DataGridTextColumn Header="RSI" Binding="{Binding RsiText}" SortMemberPath="Rsi"/>
+              <DataGridTextColumn Header="Volum" Binding="{Binding VolumeText}" SortMemberPath="Volume"/>
               <DataGridTextColumn Header="Falla en" Binding="{Binding Failed}" Width="*" MinWidth="200"/>
             </DataGrid.Columns>
           </DataGrid>
