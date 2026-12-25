@@ -15,10 +15,10 @@ public sealed record LevelAlert(Idea Idea, LevelCross Cross, double Price)
     /// <summary>Canvia si la persona posa un altre nivell o si el preu torna enrere i el passa un altre dia: aleshores es torna a avisar.</summary>
     internal string Key => string.Create(CultureInfo.InvariantCulture, $"{Idea.Entry}|{Cross.Up}|{Cross.Date:yyyy-MM-dd}");
 
-    /// <summary>Null si no és una idea per vigilar o si l'últim tancament no és a l'altra banda. La sessió en curs no compta.</summary>
+    /// <summary>Null si no és una idea per vigilar, si ja no se segueix o si l'últim tancament no és a l'altra banda. La sessió en curs no compta.</summary>
     public static LevelAlert? For(Idea idea, PriceHistory prices)
     {
-        if (idea.Direction != Direction.Watch || prices.ClosedBars is not { Count: > 0 } bars) return null;
+        if (idea is not { Direction: Direction.Watch, StoppedOn: null } || prices.ClosedBars is not { Count: > 0 } bars) return null;
         return TradePlan.Follow(idea, bars).Cross is { Holds: true } cross ? new(idea, cross, bars[^1].Close) : null;
     }
 }
@@ -74,7 +74,7 @@ public sealed class LevelWatcher(IMarketData data, IdeaStore store, SyncClient s
         try { ideas = await sync.PreviewAsync(ideas, ct); } catch (DataException) { }
 
         var alerts = new List<LevelAlert>();
-        foreach (var same in ideas.Where(i => i is { Direction: Direction.Watch, Entry: not null }).GroupBy(i => i.Symbol))
+        foreach (var same in ideas.Where(i => i is { Direction: Direction.Watch, Entry: not null, StoppedOn: null }).GroupBy(i => i.Symbol))
         {
             try
             {

@@ -95,12 +95,13 @@ public class SyncTests
 
         (a.Stop, a.Updated) = (330, 5);
         var onPhone = phone.Ideas.Single(i => i.Symbol == "AVGO");
-        (onPhone.Stop, onPhone.Updated) = (335, 9);
+        (onPhone.Stop, onPhone.StoppedOn, onPhone.Updated) = (335, new(2026, 12, 25), 9);
         phone.Ideas.RemoveAll(i => i.Symbol == "RBLX");
         phone.Store.MarkDeleted(b.Id);
         await phone.Sync(); await pc.Sync(); await phone.Sync(); await pc.Sync();
 
         Assert.Equal(335, Assert.Single(pc.Ideas).Stop);
+        Assert.Equal(new DateOnly(2026, 12, 25), pc.Store.Load().Single().StoppedOn);
         Assert.Equal(335, Assert.Single(phone.Ideas).Stop);
     }
 

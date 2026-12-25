@@ -21,28 +21,6 @@ public static class Indicators
         return usual > 0 && bars[i].Volume > 0 ? bars[i].Volume / usual : null;
     }
 
-    public static double? Average(IReadOnlyList<Bar> bars, int end, int length)
-    {
-        if (end + 1 < length) return null;
-        double sum = 0;
-        for (var i = end - length + 1; i <= end; i++) sum += bars[i].Adjusted;
-        return sum / length;
-    }
-
-    /// <summary>Mitjana simple a cada posició; null mentre no hi ha prou valors.</summary>
-    public static double?[] Sma(IReadOnlyList<double> values, int length)
-    {
-        var result = new double?[values.Count];
-        double sum = 0;
-        for (var i = 0; i < values.Count; i++)
-        {
-            sum += values[i];
-            if (i >= length) sum -= values[i - length];
-            if (i >= length - 1) result[i] = sum / length;
-        }
-        return result;
-    }
-
     /// <summary>Mitjana exponencial a cada posició. Comença amb la mitjana simple dels primers valors.</summary>
     public static double?[] Ema(IReadOnlyList<double> values, int length)
     {
@@ -53,6 +31,10 @@ public static class Indicators
         for (var i = length; i < values.Count; i++) result[i] = ema += (values[i] - ema) * 2 / (length + 1);
         return result;
     }
+
+    /// <summary>Distància de l'últim preu a l'EMA de 200 sessions, que és com mirem la tendència de fons. Null si hi ha menys de 200 sessions.</summary>
+    public static double? Trend(IReadOnlyList<Bar> bars) =>
+        bars.Count > 0 && Ema([.. bars.Select(b => b.Close)], 200)[^1] is { } average ? bars[^1].Close / average - 1 : null;
 
     /// <summary>Caiguda màxima des d'un màxim anterior, com a número negatiu (-0,35 = -35 %).</summary>
     public static double MaxDrawdown(IEnumerable<double> values)
@@ -81,11 +63,11 @@ public sealed record MovingAverage(string Name, IReadOnlyList<double?> Values)
 {
     public double? Last => Values.Count > 0 ? Values[^1] : null;
 
-    /// <summary>EMA de 21 sessions i simples de 50 i 200, amb els tancaments sense ajustar per dividends, com la majoria de gràfiques.</summary>
+    /// <summary>Mitjanes exponencials de 21, 50 i 200 sessions, amb els tancaments sense ajustar per dividends, com la majoria de gràfiques.</summary>
     public static IReadOnlyList<MovingAverage> Daily(IReadOnlyList<Bar> bars)
     {
         var closes = bars.Select(b => b.Close).ToList();
-        return [new("EMA 21", Indicators.Ema(closes, 21)), new("SMA 50", Indicators.Sma(closes, 50)), new("SMA 200", Indicators.Sma(closes, 200))];
+        return [.. new[] { 21, 50, 200 }.Select(n => new MovingAverage($"EMA {n}", Indicators.Ema(closes, n)))];
     }
 }
 
@@ -173,10 +155,9 @@ public static class CompanyAnalyzer
 
     private static Check Trend(IReadOnlyList<Bar> bars)
     {
-        const string title = "Tendència", why = "Compara el preu amb la mitjana simple de les últimes 200 sessions (SMA 200). Per sobre, la tendència de fons és alcista; no garanteix que continuï.";
-        if (Indicators.Sma(bars.Select(b => b.Close).ToList(), 200)[^1] is not { } avg) return Missing(title, why);
-        var d = bars[^1].Close / avg - 1;
-        return new(title, $"{Format.Percent(d)} vs. SMA 200", Grade(d, 0, -0.05), why);
+        const string title = "Tendència", why = "Compara el preu amb la seva mitjana exponencial de 200 sessions (EMA 200). Per sobre, la tendència de fons és alcista; no garanteix que continuï.";
+        if (Indicators.Trend(bars) is not { } d) return Missing(title, why);
+        return new(title, $"{Format.Percent(d)} vs. EMA 200", Grade(d, 0, -0.05), why);
     }
 
     private static Check Risk(IReadOnlyList<Bar> bars)
