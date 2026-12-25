@@ -1,5 +1,5 @@
 // Sincronització de Trading Helper: guarda les idees d'una sola persona a D1.
-// Tothom qui tingui el secret SYNC_TOKEN hi pot llegir i escriure; ningú més.
+// Qui té el secret SYNC_TOKEN hi pot llegir i escriure. Qui té READ_TOKEN només pot llegir el resum de GET /ideas.
 
 const MAX_JSON = 1_000_000;
 const MAX_CHART = 1_500_000; // una fila de D1 no pot passar de 2 MB
@@ -7,9 +7,11 @@ const CHART_NAME = /^[0-9a-f-]{36}-\d{1,15}\.(png|jpg)$/;
 
 export default {
   async fetch(request, env) {
-    if (!(await authorized(request, env))) return new Response("No autoritzat", { status: 401 });
     const { pathname } = new URL(request.url);
+    const summary = pathname === "/ideas" && request.method === "GET";
+    if (!(await authorized(request, summary ? env.READ_TOKEN : env.SYNC_TOKEN))) return new Response("No autoritzat", { status: 401 });
     try {
+      if (summary) return await ideas(env.DB);
       if (pathname === "/sync" && request.method === "POST") return await sync(request, env.DB);
       const chart = pathname.match(/^\/charts\/([^/]+)$/)?.[1];
       if (chart && CHART_NAME.test(chart)) {
@@ -48,6 +50,14 @@ async function sync(request, db) {
   });
 }
 
+/** Resum de les idees que encara se segueixen, per a l'anàlisi setmanal. No hi surten ni els textos, ni els autors, ni les gràfiques, ni les notes. */
+async function ideas(db) {
+  const { results } = await db.prepare("SELECT json FROM items WHERE kind = 'idea' AND deleted = 0").all();
+  const followed = results.map((r) => JSON.parse(r.json)).filter((i) => !i.StoppedOn);
+  return Response.json(followed.map(({ Symbol, Date, Direction, Entry, WatchBelow, Stop, Target }) =>
+    ({ Symbol, Date, Direction, Entry, WatchBelow, Stop, Target })), { headers: { "cache-control": "no-store" } });
+}
+
 function valid(x) {
   return x && (x.kind === "idea" || x.kind === "investing") && typeof x.id === "string" && x.id.length > 0 && x.id.length <= 64
     && Number.isSafeInteger(x.updated) && x.updated >= 0 && typeof x.deleted === "boolean" && typeof x.json === "string";
@@ -67,10 +77,10 @@ async function putChart(name, request, db) {
 }
 
 /** Compara resums de la mateixa llargada perquè el temps de resposta no doni pistes del secret. */
-async function authorized(request, env) {
-  if (!env.SYNC_TOKEN) return false;
+async function authorized(request, secret) {
+  if (!secret) return false;
   const given = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
   const digest = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  const [a, b] = await Promise.all([digest(given), digest(env.SYNC_TOKEN)]);
+  const [a, b] = await Promise.all([digest(given), digest(secret)]);
   return crypto.subtle.timingSafeEqual(a, b);
 }

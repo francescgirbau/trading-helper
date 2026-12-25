@@ -47,6 +47,12 @@ Per muntar-lo de zero en un altre compte:
 
 El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, un salt de línia i el secret, tot en Base64. De cada idea guanya l'últim canvi.
 
+### Lectura per a l'anàlisi setmanal
+
+`GET /ideas` retorna, de cada idea que encara se segueix (sense `StoppedOn`), l'acció, la data, el sentit i els preus (entrada o nivell, stop i objectiu). No inclou els textos, els autors, les gràfiques ni les notes. Fa servir un altre secret, `READ_TOKEN`, que no serveix per sincronitzar ni per canviar res. Sense aquest secret, l'accés està tancat:
+
+    npx wrangler secret put READ_TOKEN           # un secret aleatori llarg, diferent de SYNC_TOKEN
+
 ## Coses a saber
 
 - Els preus i comptes surten de Yahoo Finance, que no és una API oficial i pot canviar o limitar peticions. Tot l'accés és a `src/Core/YahooData.cs`.
