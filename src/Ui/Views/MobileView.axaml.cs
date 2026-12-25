@@ -59,12 +59,15 @@ public partial class MobileView : UserControl
         main.Discover.OpenCommand.Execute(null);
     }
 
+    private void OnSectorTapped(object? sender, TappedEventArgs e) => Main?.Market.OpenCommand.Execute((sender as Control)?.DataContext);
+
     private void OnZoomCandles(object? sender, TappedEventArgs e) => Main?.ZoomCommand.Execute(null);
     private void OnZoomImage(object? sender, TappedEventArgs e)
     {
         if ((sender as Image)?.Source is Bitmap image) Main?.ZoomCommand.Execute(image);
     }
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
+    private async void OnOpenMap(object? sender, RoutedEventArgs e) => await IdeaActions.OpenMap(sender);
     private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);
     private async void OnPickChart(object? sender, RoutedEventArgs e) => await IdeaActions.PickChart(sender);
 }

@@ -22,12 +22,22 @@ public partial class MainViewModel : ObservableObject
         Ideas = new IdeasViewModel(data, store, notes, sync, seen, OpenCompany);
         Company = new CompanyViewModel(data, notes, Ideas.About);
         Discover = new DiscoverViewModel(data, OpenCompany);
+        Market = new MarketViewModel(data, OpenSector);
     }
 
     public UpdateViewModel Update { get; }
     public IdeasViewModel Ideas { get; }
     public CompanyViewModel Company { get; }
     public DiscoverViewModel Discover { get; }
+    public MarketViewModel Market { get; }
+
+    partial void OnSelectedTabChanged(int value) { if (value == 3) Market.RefreshCommand.Execute(null); }
+
+    private void OpenSector(Sector sector)
+    {
+        SelectedTab = 2;
+        _ = Discover.ShowAsync(sector);
+    }
 
     /// <summary>Amplia la imatge que ha adjuntat l'usuari o, sense imatge, la nostra gràfica de l'empresa.</summary>
     [RelayCommand]

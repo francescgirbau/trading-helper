@@ -166,6 +166,8 @@ public class UiTests
             Assert.Equal(1, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Contains("vegades el que es mou", main.Company.MoveText);
+            Assert.Equal(["S&P 500", "Tecnologia", "NVDA"], main.Company.Comparison.Select(r => r.Name));
+            Assert.Contains("el seu sector", main.Company.ComparisonText);
             Assert.Equal(5, main.Company.Backtests.Count);
             Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
             Assert.Equal(126, main.Company.Candles.Sessions);
@@ -209,6 +211,17 @@ public class UiTests
             Shot("4-descobrir");
             main.Discover.MaximumBad = 0;
             Assert.All(main.Discover.Rows, r => Assert.Equal(0, r.Result.Report.Bad));
+            main.Discover.MaximumBad = 9;
+
+            // El mercat es carrega en obrir la pestanya, i clicar un sector el busca a «Descobrir».
+            main.SelectedTab = 3;
+            Assert.Equal((4, 11), (main.Market.Markets.Count, main.Market.Sectors.Count));
+            Assert.Equal(main.Market.Sectors.OrderByDescending(r => r.MonthValue), main.Market.Sectors);
+            Assert.Contains("dels 11 sectors", main.Market.Summary);
+            Shot("10-mercat");
+            Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(b => b is { Text: "Energia", IsEffectivelyVisible: true }));
+            Assert.Equal((2, "EUA · Energia"), (main.SelectedTab, main.Discover.Sector.Name));
+            Assert.Equal(main.Discover.Sector.Companies.Count, main.Discover.Rows.Count);
 
             void Shot(string name)
             {
@@ -217,6 +230,7 @@ public class UiTests
                 Assert.NotNull(frame);
                 if (shots is not null) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
             }
+            return true; // sense resultat, Dispatch no espera el final i la prova passaria encara que fallés
         }, CancellationToken.None);
     }
 
@@ -270,6 +284,12 @@ public class UiTests
             main.SelectedTab = 2;
             await main.Discover.ScanCommand.ExecuteAsync(null);
             Shot("m6-descobrir");
+            main.SelectedTab = 3;
+            Shot("m9-mercat");
+            var sector = view.GetVisualDescendants().OfType<TextBlock>().First(b => b is { Text: "Energia", IsEffectivelyVisible: true });
+            sector.BringIntoView();
+            Click(window, sector);
+            Assert.Equal((2, "EUA · Energia"), (main.SelectedTab, main.Discover.Sector.Name));
             await main.Update.CheckCommand.ExecuteAsync(null);
             Assert.True(view.FindControl<Border>("UpdateBar")!.IsVisible);
             main.SelectedTab = 0;
@@ -281,6 +301,7 @@ public class UiTests
                 var frame = window.CaptureRenderedFrame()!;
                 if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
             }
+            return true; // sense resultat, Dispatch no espera el final i la prova passaria encara que fallés
         }, CancellationToken.None);
 
         static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
@@ -288,6 +309,8 @@ public class UiTests
 
     private static void Click(Window window, Control c)
     {
+        Dispatcher.UIThread.RunJobs();
+        c.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         var p = c.TranslatePoint(new(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
         window.MouseDown(p, MouseButton.Left); window.MouseUp(p, MouseButton.Left);

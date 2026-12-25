@@ -5,7 +5,7 @@
     <Style Selector="Button"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="ListBox"><Setter Property="AutoScrollToSelectedItem" Value="False"/></Style>
-    <Style Selector="TabItem"><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
+    <Style Selector="TabItem"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="4,0"/></Style>
     <Style Selector="TextBox"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="Border.card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="8"/>
       <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/>
@@ -212,6 +212,13 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Border Classes="card" IsVisible="{Binding Comparison.Count}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="h2" TextWrapping="Wrap" Text="Puja l'acció o puja tot?"/>
+                <v:MovesTable Rows="{Binding Comparison}"/>
+                <TextBlock TextWrapping="Wrap" Text="{Binding ComparisonText}"/>
+              </StackPanel>
+            </Border>
             <ItemsControl ItemsSource="{Binding Checks}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CheckRow">
@@ -292,6 +299,62 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </Grid>
+    </TabItem>
+
+    <TabItem Header="Mercat">
+      <ScrollViewer DataContext="{Binding Market}" x:DataType="vm:MarketViewModel">
+        <StackPanel Margin="16,14" Spacing="10">
+          <Border Classes="brand">
+            <StackPanel Spacing="6">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Actualitza" Command="{Binding RefreshCommand}"/>
+                <TextBlock Classes="h1 onbrand" VerticalAlignment="Center" Text="Mercat"/>
+              </DockPanel>
+              <TextBlock Classes="onbrand" TextWrapping="Wrap" Text="{Binding Summary}" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="muted" Text="{Binding Message}"/>
+          <TextBlock Classes="h2" Text="Índexs"/>
+          <ItemsControl ItemsSource="{Binding Markets}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MovesRow">
+                <Border Classes="card">
+                  <StackPanel Spacing="4">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}"/>
+                    <UniformGrid Rows="1">
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Sessió"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Day}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Setmana"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Week}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Mes"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Month}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Any"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Year}"/></StackPanel>
+                    </UniformGrid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="Mira el mapa del mercat a Finviz" Click="OnOpenMap"/>
+          <TextBlock Classes="h2" Text="Sectors del S&amp;P 500"/>
+          <TextBlock Classes="muted" Text="Toca un sector per buscar-hi empreses a «Descobrir»."/>
+          <ItemsControl ItemsSource="{Binding Sectors}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MovesRow">
+                <Border Classes="card" Tapped="OnSectorTapped">
+                  <StackPanel Spacing="4">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}"/>
+                    <UniformGrid Rows="1">
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Sessió"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Day}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Setmana"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Week}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Mes"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Month}"/></StackPanel>
+                      <StackPanel><TextBlock Classes="muted" FontSize="12" Text="Any"/><TextBlock FontSize="14" v:Tone.Auto="True" Text="{Binding Year}"/></StackPanel>
+                    </UniformGrid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" Text="Cada línia és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
+        </StackPanel>
+      </ScrollViewer>
     </TabItem>
   </TabControl>
   </DockPanel>

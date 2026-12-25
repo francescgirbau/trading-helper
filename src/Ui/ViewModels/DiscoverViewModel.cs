@@ -31,14 +31,6 @@ public sealed record ScreenRow(ScreenResult Result)
 
 public partial class DiscoverViewModel : ObservableObject
 {
-    private static readonly (string Key, string Name)[] SectorNames =
-    [
-        ("Information Technology", "Tecnologia"), ("Communication Services", "Comunicacions"), ("Health Care", "Salut"),
-        ("Financials", "Finances"), ("Consumer Discretionary", "Consum cíclic"), ("Consumer Staples", "Consum bàsic"),
-        ("Industrials", "Indústria"), ("Energy", "Energia"), ("Materials", "Materials"),
-        ("Utilities", "Serveis públics"), ("Real Estate", "Immobiliari"),
-    ];
-
     private readonly IMarketData _data;
     private readonly Action<string> _open;
     private readonly List<ScreenResult> _all = [];
@@ -53,7 +45,7 @@ public partial class DiscoverViewModel : ObservableObject
     public DiscoverViewModel(IMarketData data, Action<string> open)
     {
         (_data, _open) = (data, open);
-        Sectors = [.. SectorNames.Select(s => new SectorChoice("EUA · " + s.Name, Universe.SP500.Where(c => c.Sector == s.Key).ToList())),
+        Sectors = [.. Core.Sector.All.Select(s => new SectorChoice("EUA · " + s.Name, Universe.SP500.Where(c => c.Sector == s.Key).ToList())),
             new SectorChoice("Espanya · empreses grans", Universe.Ibex)];
         _sector = Sectors[0];
     }
@@ -85,6 +77,18 @@ public partial class DiscoverViewModel : ObservableObject
         ApplyFilter();
         if (Format.SavedNotice(_all.Select(r => r.SavedAt)) is { Length: > 0 } notice) Message += $" {notice}";
         if (failed > 0) Message += $" {failed} sense dades. {lastError}";
+    }
+
+    /// <summary>Tria un sector i en busca les empreses. Si n'hi havia una altra cerca a mitges, l'atura.</summary>
+    public async Task ShowAsync(Sector sector)
+    {
+        while (ScanCommand.IsRunning)
+        {
+            ScanCommand.Cancel();
+            await ScanCommand.ExecutionTask!;
+        }
+        Sector = Sectors[Core.Sector.All.ToList().IndexOf(sector)];
+        await ScanCommand.ExecuteAsync(null);
     }
 
     partial void OnMaximumBadChanged(decimal? value) => ApplyFilter();
