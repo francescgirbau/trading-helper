@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+             x:Class="TradingHelper.App.Views.WaitingView" x:DataType="vm:WaitingViewModel">
+  <StackPanel Spacing="10">
+    <Border Classes="brand">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="Actualitza" Command="{Binding RefreshCommand}"/>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h1 onbrand" Text="En espera"/>
+          <TextBlock Classes="onbrand" TextWrapping="Wrap" Text="Accions que et criden l'atenció, però encara no és el moment. No t'avisen ni compten als resultats."/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="120,8,*" RowDefinitions="Auto,Auto">
+          <TextBlock Text="Acció"/><TextBox Name="WaitingSymbol" Grid.Row="1" Text="{Binding Symbol}" PlaceholderText="AAPL"/>
+          <TextBlock Grid.Column="2" Text="Per què, i què esperes"/>
+          <TextBox Name="WaitingNote" Grid.Row="1" Grid.Column="2" Text="{Binding Note}" PlaceholderText="Massa cara ara" TextWrapping="Wrap"/>
+        </Grid>
+        <Button Classes="accent" Content="Posa-la en espera" Command="{Binding AddCommand}"/>
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" Text="Encara no hi ha cap acció en espera."/>
+    <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:WaitingRow">
+          <Border Classes="panel" Margin="0,0,0,8">
+            <StackPanel Spacing="6">
+              <WrapPanel ItemSpacing="10">
+                <TextBlock Classes="h2" Text="{Binding Symbol}"/>
+                <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Name}"/>
+                <TextBlock Classes="muted" VerticalAlignment="Center" FontSize="13" Text="{Binding Source}"/>
+              </WrapPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding PriceText}"/>
+              <TextBlock Classes="muted" Text="{Binding TrendText}" IsVisible="{Binding TrendText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBox Text="{Binding Note}" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="140" PlaceholderText="Per què t'interessa i què esperes"/>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Classes="accent" Content="Desa la nota" IsVisible="{Binding IsChanged}" Command="{Binding $parent[v:WaitingView].((vm:WaitingViewModel)DataContext).SaveNoteCommand}" CommandParameter="{Binding}"/>
+                <Button Content="Analitza" Command="{Binding $parent[v:WaitingView].((vm:WaitingViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"/>
+                <Button Content="Passa a «Idees»" Command="{Binding $parent[v:WaitingView].((vm:WaitingViewModel)DataContext).FollowCommand}" CommandParameter="{Binding}"/>
+                <Button Classes="danger" Content="Esborra" Command="{Binding $parent[v:WaitingView].((vm:WaitingViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

@@ -392,6 +392,97 @@ public class UiTests
         }, default);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Waiting_list_is_kept_apart_from_ideas(bool mobile)
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory().FullName;
+            var store = new IdeaStore(Path.Combine(folder, "idees.json"));
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            store.Save([new() { Symbol = "PYPL", Author = "Vulcano", Date = today.AddDays(-90), Text = "Compro $PYPL" }]);
+            var main = CreateMain(folder);
+            var ideas = main.Ideas;
+            Window window = mobile ? new Window { Width = 360, Height = 900, Content = new MobileView { DataContext = main } } : new MainWindow { DataContext = main, Width = 1360, Height = 900 };
+            window.Show();
+            await ideas.RefreshCommand.ExecuteAsync(null);
+
+            // Del Discord, directament a l'altra llista
+            ideas.Pasted = $"Marc — {today.AddDays(-40).ToString("dd'/'MM'/'yyyy", null)} 15:41\nCompro $NVDA, però ara és massa cara";
+            ideas.SearchCommand.Execute(null);
+            main.SelectedTab = Tabs.Ideas;
+            Shot("trobades");
+            await ideas.SaveWaitingCommand.ExecuteAsync(null);
+            Assert.Contains("En espera", ideas.Message);
+            Assert.Equal("PYPL", Assert.Single(ideas.Rows).Symbol);
+            Assert.DoesNotContain("NVDA", ideas.Symbols);
+            Assert.Equal("Vulcano", Assert.Single(ideas.Authors).Author);
+            Assert.Equal("", ideas.StoppedText);
+            Assert.DoesNotContain("NVDA", ideas.Alerts);
+            Assert.Empty(ideas.About("NVDA", []));
+            var saved = store.Load().Single(i => i.Symbol == "NVDA");
+            Assert.True(saved is { IsWaiting: true, StoppedOn: not null });
+
+            // Des de l'empresa i a mà
+            main.Company.Symbol = "$ko";
+            main.HoldCompanyCommand.Execute(null);
+            Assert.Equal((Tabs.Waiting, "KO"), (main.SelectedTab, ideas.Waiting.Symbol));
+            ideas.Waiting.Note = "Esperar resultats";
+            await Press("Posa-la en espera", ideas.Waiting.AddCommand);
+            Assert.Equal(["KO", "NVDA"], ideas.Waiting.Rows.Select(r => r.Symbol));
+            Assert.Contains("Des del", ideas.Waiting.Rows[1].PriceText);
+            ideas.Waiting.Symbol = "KO";
+            await ideas.Waiting.AddCommand.ExecuteAsync(null);
+            Assert.Contains("ja és en espera", ideas.Waiting.Message);
+            ideas.Waiting.Symbol = "";
+            ideas.Waiting.Rows[0].Note = "Esperar que baixi";
+            Shot("llista");
+            await ideas.RefreshCommand.ExecuteAsync(null);
+            Assert.Equal("Esperar que baixi", ideas.Waiting.Rows[0].Note); // actualitzar no esborra el que s'escriu
+            await Press("Desa la nota", ideas.Waiting.SaveNoteCommand);
+            Assert.Equal("Esperar que baixi", store.Load().Single(i => i.Symbol == "KO").Text);
+
+            // Una que ja se seguia: es copia, i l'original segueix comptant per a l'autor
+            main.SelectedTab = Tabs.Ideas;
+            ideas.EditCommand.Execute(ideas.Rows[0]);
+            Shot("detall");
+            await Press("Passa a «En espera»", ideas.PutOnHoldCommand);
+            Assert.Empty(ideas.Rows);
+            Assert.Equal("Vulcano", Assert.Single(ideas.Authors).Author);
+            Assert.Equal(3, ideas.Waiting.Rows.Count);
+
+            // Ha arribat el moment: compta des d'avui i és una decisió pròpia
+            await ideas.Waiting.FollowCommand.ExecuteAsync(ideas.Waiting.Rows.Single(r => r.Symbol == "NVDA"));
+            Assert.Equal((Tabs.Ideas, "NVDA"), (main.SelectedTab, ideas.Detail!.Symbol));
+            var followed = store.Load().Single(i => i.Symbol == "NVDA");
+            Assert.Equal((today, "Jo", false, null), (followed.Date, followed.Author, followed.IsWaiting, followed.StoppedOn));
+            Assert.StartsWith("Idea de Marc: ", followed.Text);
+
+            await ideas.Waiting.RemoveCommand.ExecuteAsync(ideas.Waiting.Rows.Single(r => r.Symbol == "KO"));
+            Assert.DoesNotContain(store.Load(), i => i.Symbol == "KO");
+            Assert.Single(store.LoadDeleted());
+            return true;
+
+            async Task Press(string text, CommunityToolkit.Mvvm.Input.IAsyncRelayCommand command)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == text));
+                await command.ExecutionTask!;
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            void Shot(string name)
+            {
+                Dispatcher.UIThread.RunJobs();
+                var frame = window.CaptureRenderedFrame()!;
+                if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) frame.Save(Path.Combine(shots, $"15-{(mobile ? "mobil" : "pc")}-{name}.png"), new PngBitmapEncoderOptions());
+            }
+        }, default);
+    }
+
     [Fact]
     public async Task Mobile_flow_on_a_narrow_screen()
     {

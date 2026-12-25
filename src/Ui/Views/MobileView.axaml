@@ -5,7 +5,7 @@
     <Style Selector="Button"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="ListBox"><Setter Property="AutoScrollToSelectedItem" Value="False"/></Style>
-    <Style Selector="TabItem"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="4,0"/></Style>
+    <Style Selector="TabItem"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="13.5"/><Setter Property="Padding" Value="4,0"/></Style>
     <Style Selector="TextBox"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="Border.card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="8"/>
       <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/>
@@ -127,6 +127,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Button Classes="accent" Content="Desa les marcades" Command="{Binding SaveCommand}" IsVisible="{Binding HasFound}"/>
+                <Button Content="Posa-les en espera" Command="{Binding SaveWaitingCommand}" IsVisible="{Binding HasFound}"/>
               </StackPanel>
             </Expander>
             <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -236,6 +237,7 @@
                     <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,16,0,0">
                       <Button Content="Analitza l'empresa" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.OpenCommand}"/>
                       <Button Content="{Binding FollowText}" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.ToggleFollowCommand}"/>
+                      <Button Content="Passa a «En espera»" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.PutOnHoldCommand}"/>
                       <Button Classes="danger" Content="Esborra la idea" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.DeleteCommand}"/>
                     </WrapPanel>
                   </StackPanel>
@@ -247,6 +249,10 @@
       </Panel>
     </TabItem>
 
+    <TabItem Header="Espera">
+      <ScrollViewer><v:WaitingView DataContext="{Binding Ideas.Waiting}" Margin="16,14"/></ScrollViewer>
+    </TabItem>
+
     <TabItem Header="Empresa">
       <ScrollViewer Name="CompanyScroll" DataContext="{Binding Company}" x:DataType="vm:CompanyViewModel">
         <StackPanel Margin="16,14" Spacing="10">
@@ -256,7 +262,10 @@
             </TextBox>
             <Button Grid.Column="2" Classes="accent" Content="Analitza" Command="{Binding AnalyzeCommand}"/>
           </Grid>
-          <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+            <Button Content="Posa-la en espera" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).HoldCompanyCommand}"/>
+          </WrapPanel>
           <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <StackPanel Spacing="10" IsVisible="{Binding HasResult}">
             <Border Classes="brand">

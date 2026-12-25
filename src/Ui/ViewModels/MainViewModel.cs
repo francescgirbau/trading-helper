@@ -13,7 +13,7 @@ public sealed record ZoomedChart(string Title, Bitmap? Image)
 /// <summary>Posició de cada pestanya, al PC i al mòbil. La primera és la que es veu en obrir el programa.</summary>
 public static class Tabs
 {
-    public const int Market = 0, Ideas = 1, Company = 2, Discover = 3;
+    public const int Market = 0, Ideas = 1, Waiting = 2, Company = 3, Discover = 4;
 }
 
 public partial class MainViewModel : ObservableObject
@@ -25,7 +25,7 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(IMarketData data, IdeaStore store, InvestingNotes notes, SyncClient sync, SeenAlerts seen, IUpdater? updater = null)
     {
         Update = new UpdateViewModel(updater);
-        Ideas = new IdeasViewModel(data, store, notes, sync, seen, OpenCompany);
+        Ideas = new IdeasViewModel(data, store, notes, sync, seen, OpenCompany, ShowIdeas);
         Company = new CompanyViewModel(data, notes, Ideas.About, () => Ideas.Symbols);
         Discover = new DiscoverViewModel(data, OpenCompany);
         Market = new MarketViewModel(data, OpenSector);
@@ -47,6 +47,14 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ShowIdeas() => SelectedTab = Tabs.Ideas;
+
+    /// <summary>Des de l'empresa, porta a «En espera» amb el símbol posat: només falta escriure per què.</summary>
+    [RelayCommand]
+    private void HoldCompany()
+    {
+        Ideas.Waiting.Symbol = Company.Symbol.Trim().TrimStart('$').ToUpperInvariant();
+        SelectedTab = Tabs.Waiting;
+    }
 
     /// <summary>Amplia la imatge que ha adjuntat l'usuari o, sense imatge, la nostra gràfica de l'empresa.</summary>
     [RelayCommand]
