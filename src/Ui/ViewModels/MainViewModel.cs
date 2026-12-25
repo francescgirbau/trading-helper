@@ -26,7 +26,7 @@ public partial class MainViewModel : ObservableObject
     {
         Update = new UpdateViewModel(updater);
         Ideas = new IdeasViewModel(data, store, notes, sync, seen, OpenCompany);
-        Company = new CompanyViewModel(data, notes, Ideas.About, () => [.. Ideas.Rows.Select(r => r.Symbol).Distinct()]);
+        Company = new CompanyViewModel(data, notes, Ideas.About, () => Ideas.Symbols);
         Discover = new DiscoverViewModel(data, OpenCompany);
         Market = new MarketViewModel(data, OpenSector);
     }

@@ -10,9 +10,10 @@
                   IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
         <TextBlock Classes="h2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Zoomed.Title}"/>
       </DockPanel>
+      <CheckBox DockPanel.Dock="Bottom" Content="Bandes de Bollinger" IsChecked="{Binding Company.ShowBands}" IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
       <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="13" Margin="0,8,0,0" Text="Apropa't amb la roda del ratolí o amb dos dits. Arrossega per moure't."/>
       <Panel>
-        <v:CandleChart Name="ZoomedCandles" CanZoom="True" Data="{Binding Company.Candles}" IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
+        <v:CandleChart Name="ZoomedCandles" CanZoom="True" Data="{Binding Company.Candles}" ShowBands="{Binding Company.ShowBands}" IsVisible="{Binding Zoomed.IsOurs, FallbackValue=False}"/>
         <v:ZoomImage Name="ZoomedImage" Source="{Binding Zoomed.Image, FallbackValue={x:Null}}" IsVisible="{Binding !Zoomed.IsOurs, FallbackValue=False}"/>
       </Panel>
     </DockPanel>

@@ -247,9 +247,38 @@ public class YahooTests
         store.Save([idea]);
         Assert.Single(await Check());
 
+        idea.StoppedOn = new(2026, 12, 23); // si ja no la segueix, no avisa
+        store.Save([idea]);
+        Assert.Empty(await Check());
+        idea.StoppedOn = null;
+        store.Save([idea]);
+
         web.Offline = true; // sense connexió no falla
         clock.Now = clock.Now.AddDays(2);
         Assert.Single(await Check());
+    }
+
+    [Fact]
+    public void Momentum_is_lost_after_a_real_fall_but_not_after_one_bad_day()
+    {
+        // Puja 150 sessions, té un sol dia dolent a la 120, i després cau.
+        var bars = BacktestTests.Bars(200, i => i == 120 ? 140 : i <= 150 ? 100 + i : 250 - (i - 150) * 2.0);
+        Idea Of(Direction d, int day) => new() { Direction = d, Date = bars[day].Date };
+        Momentum At(Idea idea, int last) => Momentum.For(idea, [.. bars.Take(last + 1)])!;
+
+        var bullish = Of(Direction.Bullish, 100);
+        Assert.Null(At(bullish, 120).LostOn);
+        Assert.Null(At(bullish, 150).LostOn);
+        var lost = At(bullish, 199);
+        Assert.InRange(lost.LostOn!.Value, bars[155].Date, bars[185].Date);
+        Assert.True(lost.LostSince(bullish));
+        Assert.False(lost.LostSince(Of(Direction.Bullish, 195))); // quan va sortir la idea ja no en tenia
+        Assert.True(At(Of(Direction.Watch, 100), 199).LostSince(bullish));
+
+        // Per a una idea baixista és al revés: ara és quan té força.
+        Assert.NotNull(At(Of(Direction.Bearish, 100), 150).LostOn);
+        Assert.Null(At(Of(Direction.Bearish, 100), 199).LostOn);
+        Assert.Null(Momentum.For(bullish, [.. bars.Take(40)]));
     }
 
     [Fact]
@@ -558,15 +587,30 @@ public class StoreTests
     public void Daily_averages_match_known_values()
     {
         double[] values = [1, 2, 3, 4, 5, 10];
-        Assert.Equal([null, null, 2, 3, 4, 19 / 3.0], Indicators.Sma(values, 3).Select(v => v is { } x ? Math.Round(x, 9) : v), (a, b) => a is null ? b is null : Math.Abs(a.Value - b!.Value) < 1e-8);
         // Amb 3 valors el pes de l'últim és 1/2: 2, després 3, 4 i 7.
         Assert.Equal([null, null, 2, 3, 4, 7], Indicators.Ema(values, 3));
         Assert.All(Indicators.Ema(values, 7), v => Assert.Null(v));
 
         var bars = Enumerable.Range(0, 60).Select(i => new Bar(new DateOnly(2026, 1, 1).AddDays(i), 50, 40)).ToList();
         var daily = MovingAverage.Daily(bars);
-        Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], daily.Select(m => m.Name));
+        Assert.Equal(["EMA 21", "EMA 50", "EMA 200"], daily.Select(m => m.Name));
         Assert.Equal([50, 50, null], daily.Select(m => m.Last));
+    }
+
+    [Fact]
+    public void Bollinger_bands_are_two_deviations_away()
+    {
+        // 19 dies a 100 i un a 120: mitjana 101, desviació √19.
+        var bars = Enumerable.Range(0, 20).Select(i => new Bar(new DateOnly(2026, 1, 1).AddDays(i), i == 19 ? 120 : 100, 50)).ToList();
+        var bands = BollingerBands.Daily(bars);
+        Assert.Equal(20, bands.Upper.Count);
+        Assert.All(bands.Upper.Take(19), v => Assert.Null(v));
+        Assert.Equal(101 + 2 * Math.Sqrt(19), bands.Upper[19]!.Value, 9);
+        Assert.Equal(101 - 2 * Math.Sqrt(19), bands.Lower[19]!.Value, 9);
+        Assert.Equal([null, bands.Upper[19]], bands.At([3, 19]).Upper);
+        Assert.Equal("Bandes de Bollinger: 92,28 i 109,72. El preu és per sobre de la banda de dalt.", TradingHelper.App.ViewModels.LevelTexts.Describe(bands, 120));
+        Assert.Contains("al 50 % del camí", TradingHelper.App.ViewModels.LevelTexts.Describe(bands, 101));
+        Assert.Contains("calen 20 sessions", TradingHelper.App.ViewModels.LevelTexts.Describe(BollingerBands.Daily([bars[0]]), 100));
     }
 
     [Fact]

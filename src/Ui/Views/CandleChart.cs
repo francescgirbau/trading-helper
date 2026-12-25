@@ -9,7 +9,7 @@ namespace TradingHelper.App.Views;
 /// <param name="Weekly">Cada vela és una setmana, amb la data de l'últim dia.</param>
 /// <param name="Watched">Nivells de les idees per vigilar.</param>
 /// <param name="Bars">Tota la història. El gràfic n'ensenya les últimes <paramref name="Sessions"/>.</param>
-public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions, IReadOnlyList<double> Watched, bool Weekly = false);
+public sealed record CandleData(IReadOnlyList<Bar> Bars, IReadOnlyList<MovingAverage> Averages, IReadOnlyList<PriceLevel> Levels, int Sessions, IReadOnlyList<double> Watched, BollingerBands Bands, bool Weekly = false);
 
 /// <summary>Veles japoneses amb mitjanes, suports i resistències i, a sota, el volum. Amb el ratolí o el dit a sobre, ensenya els valors del dia.</summary>
 public sealed class CandleChart : Control
@@ -22,10 +22,14 @@ public sealed class CandleChart : Control
     private static readonly IBrush UpVolume = new SolidColorBrush(UpColor, 0.55).ToImmutable(), DownVolume = new SolidColorBrush(DownColor, 0.55).ToImmutable();
     private static readonly IBrush[] AverageColors = [Brush.Parse("#F47230"), Brush.Parse("#257DE0"), Brush.Parse("#4A3AA7")];
     private static readonly Color SupportColor = Color.Parse("#137A3F"), ResistanceColor = Color.Parse("#B3261E");
+    private static readonly Color BandColor = Color.Parse("#0E7C86");
+    private static readonly IBrush Band = new SolidColorBrush(BandColor).ToImmutable(), BandFill = new SolidColorBrush(BandColor, 0.07).ToImmutable();
     private static readonly IBrush LabelBack = new SolidColorBrush(Colors.White, 0.85).ToImmutable();
     private const double Left = 48, Right = 12, Bottom = 26, Line = 20;
     /// <summary>Per a la vista ampliada: la roda, els dits i arrossegar canvien les veles que es veuen.</summary>
     public static readonly StyledProperty<bool> CanZoomProperty = AvaloniaProperty.Register<CandleChart, bool>(nameof(CanZoom));
+
+    public static readonly StyledProperty<bool> ShowBandsProperty = AvaloniaProperty.Register<CandleChart, bool>(nameof(ShowBands), true);
 
     private readonly PanZoom _gestures;
     private CandleWindow? _window;
@@ -33,7 +37,7 @@ public sealed class CandleChart : Control
 
     static CandleChart()
     {
-        AffectsRender<CandleChart>(DataProperty);
+        AffectsRender<CandleChart>(DataProperty, ShowBandsProperty);
         DataProperty.Changed.AddClassHandler<CandleChart>((c, _) => (c._x, c._window) = (null, null));
     }
 
@@ -41,6 +45,8 @@ public sealed class CandleChart : Control
         d => Show(Window.Pan(d.X / PlotWidth, Data?.Bars.Count ?? 0)),
         (p, factor) => Show(Window.Zoom(Math.Clamp((p.X - Left) / PlotWidth, 0, 1), factor, Data?.Bars.Count ?? 0)));
 
+    /// <summary>Dibuixa les bandes de Bollinger.</summary>
+    public bool ShowBands { get => GetValue(ShowBandsProperty); set => SetValue(ShowBandsProperty, value); }
     public bool CanZoom { get => GetValue(CanZoomProperty); set => SetValue(CanZoomProperty, value); }
 
     private double PlotWidth => Math.Max(1, Bounds.Width - Left - Right);
@@ -89,7 +95,7 @@ public sealed class CandleChart : Control
         var end = data.Bars.Count - (int)Math.Round(window.Back);
         var count = Math.Clamp((int)Math.Round(window.Count), 2, end);
         if (end < data.Bars.Count)
-            data = data with { Bars = [.. data.Bars.Take(end)], Averages = [.. data.Averages.Select(a => a with { Values = [.. a.Values.Take(end)] })] };
+            data = data with { Bars = [.. data.Bars.Take(end)], Averages = [.. data.Averages.Select(a => a with { Values = [.. a.Values.Take(end)] })], Bands = data.Bands.At(Enumerable.Range(0, end)) };
         var bars = data.Bars;
         var first = end - count;
         var w = Bounds.Width - Left - Right;
@@ -133,6 +139,10 @@ public sealed class CandleChart : Control
             g.FillRectangle(new SolidColorBrush(color, 0.14), new Rect(Left, y0, w, y1 - y0));
             g.DrawLine(new Pen(new SolidColorBrush(color), 1, DashStyle.Dash), new Point(Left, middle), new Point(Left + w, middle));
         }
+
+        if (ShowBands)
+            using (g.PushClip(new Rect(Left, top, w, h)))
+                DrawBands(g, data.Bands, first, X, Y);
 
         var body = Math.Max(1, Math.Min(slot * 0.7, 14));
         for (var i = first; i < bars.Count; i++)
@@ -179,18 +189,29 @@ public sealed class CandleChart : Control
     }
 
     /// <summary>Els preus manen. Les mitjanes i els nivells només amplien l'escala si són a prop, perquè no aixafin les veles.</summary>
-    private static (double Min, double Max) Range(CandleData data, int first)
+    private (double Min, double Max) Range(CandleData data, int first)
     {
         double low = double.MaxValue, high = double.MinValue;
         for (var i = first; i < data.Bars.Count; i++) (low, high) = (Math.Min(low, data.Bars[i].Low), Math.Max(high, data.Bars[i].High));
         var span = Math.Max(high - low, high * 0.01);
         double min = low, max = high;
-        foreach (var v in data.Levels.SelectMany(l => new[] { l.Low, l.High }).Concat(data.Watched).Concat(data.Averages.SelectMany(a => a.Values.Skip(first).OfType<double>())))
+        foreach (var v in data.Levels.SelectMany(l => new[] { l.Low, l.High }).Concat(data.Watched).Concat(data.Averages.Select(a => a.Values).Concat(ShowBands ? [data.Bands.Upper, data.Bands.Lower] : []).SelectMany(a => a.Skip(first).OfType<double>())))
         {
             if (v < min && v > low - span * 0.35) min = v;
             if (v > max && v < high + span * 0.35) max = v;
         }
         return (min - span * 0.03, max + span * 0.03);
+    }
+
+    /// <summary>Darrere de les veles: la zona entre les bandes, una mica pintada, i les dues vores.</summary>
+    private static void DrawBands(DrawingContext g, BollingerBands bands, int first, Func<int, double> x, Func<double, double> y)
+    {
+        var days = Enumerable.Range(first, bands.Upper.Count - first).Where(i => bands.Upper[i] is not null).ToList();
+        if (days.Count < 2) return;
+        var up = days.Select(i => new Point(x(i), y(bands.Upper[i]!.Value))).ToList();
+        var low = days.Select(i => new Point(x(i), y(bands.Lower[i]!.Value))).ToList();
+        g.DrawGeometry(BandFill, null, new PolylineGeometry([.. up, .. low.AsEnumerable().Reverse()], true));
+        foreach (var edge in new[] { up, low }) g.DrawGeometry(null, new Pen(Band, 1.2, lineJoin: PenLineJoin.Round), new PolylineGeometry(edge, false));
     }
 
     private static void DrawAverage(DrawingContext g, IReadOnlyList<double?> values, int first, Func<int, double> x, Func<double, double> y, IBrush brush)
@@ -242,7 +263,7 @@ public sealed class CandleChart : Control
         }
     }
 
-    private static List<(IBrush? Mark, string Text)> Legend(CandleData data, int i)
+    private List<(IBrush? Mark, string Text)> Legend(CandleData data, int i)
     {
         var b = data.Bars[i];
         var change = i > 0 ? $" ({Format.Percent(b.Close / data.Bars[i - 1].Close - 1)})" : "";
@@ -254,6 +275,7 @@ public sealed class CandleChart : Control
         if (b.Volume > 0) items.Add((null, $"Volum {Volume(b.Volume)}"));
         for (var a = 0; a < data.Averages.Count; a++)
             items.Add((AverageColors[a % AverageColors.Length], $"{data.Averages[a].Name}: {(data.Averages[a].Values[i] is { } v ? Price(v) : "–")}"));
+        if (ShowBands) items.Add((Band, $"Bollinger: {(data.Bands.Lower[i] is { } low && data.Bands.Upper[i] is { } up ? $"{Price(low)} i {Price(up)}" : "–")}"));
         return items;
     }
 

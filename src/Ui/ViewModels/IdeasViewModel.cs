@@ -27,13 +27,14 @@ public partial class FoundIdeaViewModel(FoundIdea found) : ObservableObject
     };
 }
 
-public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null, LevelAlert? Crossed = null)
+public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, PlanResult? Plan = null, IReadOnlyList<Bar>? Bars = null, DateTimeOffset? SavedAt = null, LevelAlert? Crossed = null, Momentum? Momentum = null)
 {
     public string Subtitle => $"{(Idea.Author.Length > 0 ? Idea.Author + " · " : "")}{Direction} · {DateText}";
+    public bool IsStopped => Idea.StoppedOn is not null;
     public string ResultText => Idea.Direction == Core.Direction.Watch && Bars is not null ? PlanDetail : Outcome is null ? Status : $"Acció {StockText}, índex {IndexText}. Avantatge: {EdgeText}";
 
     /// <summary>El color de la targeta al mòbil: com va la idea o, si té pla, com va el pla.</summary>
-    public IBrush Stripe => (Plan is { State: not PlanState.None } ? Plan.State is PlanState.NeedsEntry or PlanState.Waiting ? null : Plan.Return : Outcome?.Edge) switch
+    public IBrush Stripe => IsStopped ? Neutral : (Plan is { State: not PlanState.None } ? Plan.State is PlanState.NeedsEntry or PlanState.Waiting ? null : Plan.Return : Outcome?.Edge) switch
     {
         _ when Plan?.Cross is { } c => c.Holds ? Beyond : Waiting,
         > 0 => Tone.Good,
@@ -47,12 +48,12 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
     private string FromLevel => Format.Percent(Bars![^1].Close / Idea.Entry!.Value - 1);
 
     /// <summary>L'avís per a la part de dalt de la llista, mentre el preu segueixi a l'altra banda del nivell.</summary>
-    public string? Alert => Plan?.Cross is { Holds: true } c
+    public string? Alert => !IsStopped && Plan?.Cross is { Holds: true } c
         ? c.IsLastBar ? $"{Symbol} és {Side(c)} de {Level} amb l'últim preu, del {Format.Date(c.Date)}." : $"{Symbol} va tancar {Side(c)} de {Level} el {Format.Date(c.Date)} i s'hi manté."
         : null;
     private static string Side(LevelCross c) => c.Up ? "per sobre" : "per sota";
 
-    public string PlanText => Plan?.State switch
+    public string PlanText => IsStopped ? "Ja no la segueixes" : Plan?.State switch
     {
         PlanState.NeedsEntry => "Falta l'entrada",
         PlanState.Waiting => "Esperant preu",
@@ -93,6 +94,16 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
         return c.IsLastBar ? text + " Si la sessió encara és oberta, el preu i el volum poden canviar." : text;
     }
 
+    /// <summary>Val la pena avisar que ha perdut força. Si el pla ja ha acabat, tant és.</summary>
+    public bool IsWeak => !IsStopped && Plan?.State is not (PlanState.TargetHit or PlanState.StopHit) && Momentum?.LostSince(Idea) == true;
+
+    public string MomentumText => Momentum switch
+    {
+        null => "",
+        { LostOn: { } day } m => $"{(m.LostSince(Idea) ? "Ha perdut força" : "No té força")}: el {Format.Date(day)} el preu i l'EMA 21 van quedar {(m.Up ? "per sota de l'EMA 50 i encara no s'han recuperat" : "per sobre de l'EMA 50 i encara no han tornat a baixar")}.",
+        var m => $"Manté la força {(m.Up ? "a l'alça" : "a la baixa")}, segons l'EMA 21 i l'EMA 50.",
+    };
+
     public string Symbol => Idea.Symbol;
     public string Author => Idea.Author;
     public DateOnly Date => Idea.Date;
@@ -110,9 +121,15 @@ public sealed record IdeaRow(Idea Idea, IdeaOutcome? Outcome, string Status, Pla
 /// <summary>Una idea tal com es veu a la pantalla de l'empresa.</summary>
 public sealed record SharedIdea(IdeaRow Row, Bitmap? Chart)
 {
-    public string Title => $"{(Row.Author.Length > 0 ? Row.Author : "Sense autor")} · {Row.Direction.ToLowerInvariant()} · {Row.DateText}";
+    public string Title => $"{(Row.Author.Length > 0 ? Row.Author : "Sense autor")} · {Row.Direction.ToLowerInvariant()} · {Row.DateText}{(Row.IsStopped ? " · ja no la segueixes" : "")}";
     public string Text => Row.Idea.Text;
     public string PlanDetail => Row.PlanDetail;
+}
+
+/// <summary>Una acció que ha perdut força, amb totes les idees seguides que ho noten.</summary>
+public sealed record WeakStock(IReadOnlyList<IdeaRow> Rows)
+{
+    public string Text => $"{Rows[0].Symbol}: {char.ToLowerInvariant(Rows[0].MomentumText[0])}{Rows[0].MomentumText[1..]}";
 }
 
 internal static class Charts
@@ -145,6 +162,7 @@ public partial class IdeasViewModel : ObservableObject
     private readonly SeenAlerts _seen;
     private readonly Action<string> _open;
     private readonly List<Idea> _ideas;
+    private IReadOnlyList<IdeaRow> _all = [];
 
     [ObservableProperty] private string _pasted = "";
     [ObservableProperty] private string _defaultAuthor = "";
@@ -155,6 +173,10 @@ public partial class IdeasViewModel : ObservableObject
     [ObservableProperty] private string _alerts = "";
     /// <summary>Hi ha alguna idea amb un nivell per vigilar.</summary>
     [ObservableProperty] private bool _isWatching;
+    [ObservableProperty] private IReadOnlyList<WeakStock> _weak = [];
+    /// <summary>«Mostra les que ja no segueixes (2)». Buit si no n'hi ha cap.</summary>
+    [ObservableProperty] private string _stoppedText = "";
+    [ObservableProperty] private bool _showStopped;
     [ObservableProperty] private bool _hasFound;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private string _syncCode = "";
@@ -173,6 +195,8 @@ public partial class IdeasViewModel : ObservableObject
 
     public ObservableCollection<FoundIdeaViewModel> Found { get; } = [];
     public ObservableCollection<IdeaRow> Rows { get; } = [];
+    /// <summary>Totes les accions, també les que ja no se segueixen: provar una estratègia només amb les bones enganyaria.</summary>
+    public IReadOnlyList<string> Symbols => [.. _all.Select(r => r.Symbol).Distinct()];
     public ObservableCollection<AuthorRow> Authors { get; } = [];
 
     [RelayCommand]
@@ -214,17 +238,29 @@ public partial class IdeasViewModel : ObservableObject
         Message = IsEmpty ? "" : "Actualitzant preus…";
         var rows = await Task.WhenAll(_ideas.ToList().Select(EvaluateAsync));
         var selected = SelectedRow?.Idea.Id;
-        Rows.Clear();
-        foreach (var row in rows.OrderByDescending(r => r.Date)) Rows.Add(row);
+        _all = [.. rows.OrderByDescending(r => r.Date)];
+        ShowRows();
+        Weak = [.. _all.Where(r => r.IsWeak).GroupBy(r => (r.Symbol, r.Momentum!.Up)).Select(g => new WeakStock([.. g]))];
+        var stopped = _all.Count(r => r.IsStopped);
+        StoppedText = stopped == 0 ? "" : $"Mostra les que ja no segueixes ({stopped})";
+        // Les que ja no se segueixen també compten: si no, deixar les dolentes faria semblar que l'autor encerta més.
         Authors.Clear();
         foreach (var a in IdeaTracker.ByAuthor(rows.Select(r => r.Outcome).OfType<IdeaOutcome>())) Authors.Add(new(a));
-        SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == selected);
+        SelectedRow = _all.FirstOrDefault(r => r.Idea.Id == selected);
         Alerts = string.Join("\n", rows.Select(r => r.Alert).OfType<string>()
-            .Concat(rows.Where(r => r.Bars is not null).DistinctBy(r => r.Symbol).Select(r => MoveTexts.Alert(r.Symbol, r.Bars!, DateOnly.FromDateTime(DateTime.Today))).OfType<string>()));
+            .Concat(rows.Where(r => r.Bars is not null && !r.IsStopped).DistinctBy(r => r.Symbol).Select(r => MoveTexts.Alert(r.Symbol, r.Bars!, DateOnly.FromDateTime(DateTime.Today))).OfType<string>()));
         _seen.Add(rows.Select(r => r.Crossed).OfType<LevelAlert>()); // ja són a la pantalla: no cal cap notificació
-        IsWatching = _ideas.Any(i => i is { Direction: Direction.Watch, Entry: not null });
+        IsWatching = _ideas.Any(i => i is { Direction: Direction.Watch, Entry: not null, StoppedOn: null });
         Message = Format.SavedNotice(rows.Select(r => r.SavedAt));
     }
+
+    private void ShowRows()
+    {
+        Rows.Clear();
+        foreach (var row in _all.Where(r => ShowStopped || !r.IsStopped)) Rows.Add(row);
+    }
+
+    partial void OnShowStoppedChanged(bool value) => ShowRows();
 
     /// <summary>Si la sincronització falla, el programa segueix funcionant amb el que hi ha en aquest dispositiu.</summary>
     private async Task SyncAsync()
@@ -284,7 +320,7 @@ public partial class IdeasViewModel : ObservableObject
             var outcome = IdeaTracker.Evaluate(idea, stock.Bars, index.Bars);
             var plan = TradePlan.Follow(idea, stock.Bars);
             return new(idea, outcome, outcome is null ? idea.Direction == Direction.Watch ? "–" : plan.State is PlanState.NeedsEntry or PlanState.Waiting ? "Encara no" : "Massa recent" : outcome.Beat ? "✓ Sí" : "✗ No", plan, stock.Bars,
-                new[] { stock.SavedAt, index.SavedAt }.Min(), LevelAlert.For(idea, stock));
+                new[] { stock.SavedAt, index.SavedAt }.Min(), LevelAlert.For(idea, stock), Momentum.For(idea, stock.ClosedBars));
         }
         catch (DataException e) { return new(idea, null, e.Message); }
     }
@@ -299,7 +335,31 @@ public partial class IdeasViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Edit(IdeaRow row) => SelectedRow = Rows.FirstOrDefault(r => r.Idea.Id == row.Idea.Id);
+    private void Edit(IdeaRow row) => SelectedRow = _all.FirstOrDefault(r => r.Idea.Id == row.Idea.Id);
+
+    /// <summary>Les idees es conserven, però ja no avisen ni surten a la llista.</summary>
+    [RelayCommand]
+    private Task StopWeak(WeakStock weak) => Follow(weak.Rows, false);
+
+    /// <summary>Deixa de seguir la idea oberta o, si ja no se seguia, la torna a seguir.</summary>
+    [RelayCommand]
+    private async Task ToggleFollow()
+    {
+        if (SelectedRow is not { } row) return;
+        SelectedRow = null;
+        await Follow([row], row.IsStopped);
+    }
+
+    private async Task Follow(IReadOnlyList<IdeaRow> rows, bool follow)
+    {
+        foreach (var idea in _ideas.Where(i => rows.Any(r => r.Idea.Id == i.Id)))
+        {
+            idea.StoppedOn = follow ? null : DateOnly.FromDateTime(DateTime.Today);
+            idea.Touch();
+        }
+        await SaveAndRefresh();
+        if (Message.Length == 0) Message = follow ? $"Tornes a seguir {rows[0].Symbol}." : $"Ja no segueixes {rows[0].Symbol}. No s'ha esborrat: la pots recuperar amb «Mostra les que ja no segueixes».";
+    }
 
     [RelayCommand]
     private async Task Delete()

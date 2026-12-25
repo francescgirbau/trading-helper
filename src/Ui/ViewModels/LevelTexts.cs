@@ -21,5 +21,17 @@ public static class LevelTexts
         }
     }
 
+    public static string BandsExplanation =>
+        "Les bandes de Bollinger són la mitjana simple de 20 sessions, més i menys dues desviacions estàndard. Quan s'ajunten, el preu es mou poc; quan se separen, molt. Que el preu en toqui una no és un senyal de compra o venda.";
+
+    /// <summary>On és el preu respecte de les bandes de l'últim dia.</summary>
+    public static string Describe(BollingerBands bands, double price)
+    {
+        if (bands.Upper[^1] is not { } up || bands.Lower[^1] is not { } low) return "Bandes de Bollinger: calen 20 sessions.";
+        var where = price > up ? "per sobre de la banda de dalt" : price < low ? "per sota de la banda de baix"
+            : up > low ? $"entre les dues bandes, al {(price - low) / (up - low) * 100:0} % del camí de baix a dalt" : "entre les dues bandes";
+        return $"Bandes de Bollinger: {Price(low)} i {Price(up)}. El preu és {where}.";
+    }
+
     private static string Price(double v) => v.ToString("N2", Format.Catalan);
 }

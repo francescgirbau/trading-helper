@@ -44,6 +44,8 @@ public partial class IdeaDetailViewModel : ObservableObject
     public string Title => $"{_row.Symbol} · {_row.Direction.ToLowerInvariant()} · {_row.DateText}";
     public string Text => _row.Idea.Text;
     public string PlanText => _row.PlanDetail;
+    public string MomentumText => _row.MomentumText;
+    public string FollowText => _row.IsStopped ? "Torna a seguir" : "Deixa de seguir";
     public string EmaText => _row.Bars is { Count: > 0 } bars
         ? $"Ara: {Price(bars[^1].Close)}. EMA de 10 setmanes: {Distance(bars, 10)}. EMA de 21 setmanes: {Distance(bars, 21)}." : "";
     public string DailyText => _row.Bars is { Count: > 0 } bars

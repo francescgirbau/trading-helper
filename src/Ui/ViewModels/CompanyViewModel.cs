@@ -49,6 +49,8 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
     [ObservableProperty] private int _rangeIndex = 1;
     [ObservableProperty] private string _levelsText = "";
     [ObservableProperty] private string _moveText = "";
+    [ObservableProperty] private bool _showBands = true;
+    [ObservableProperty] private string _bandsText = "";
     /// <summary>El mercat, el sector (si és del S&amp;P 500) i l'acció, per veure si puja ella o puja tot.</summary>
     [ObservableProperty] private IReadOnlyList<MovesRow> _comparison = [];
     [ObservableProperty] private string _comparisonText = "";
@@ -132,8 +134,9 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         PriceChart = series;
         var levels = PriceLevels.Find(bars);
         SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
-        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
-        _daily = new(bars, MovingAverage.Daily(bars), levels, 0, watched);
+        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea is { Direction: Direction.Watch, StoppedOn: null }).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
+        _daily = new(bars, MovingAverage.Daily(bars), levels, 0, watched, BollingerBands.Daily(bars));
+        BandsText = LevelTexts.Describe(_daily.Bands, bars[^1].Close);
         ShowRange();
         MoveText = MoveTexts.Describe(bars);
         LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
@@ -169,6 +172,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
             Bars = WeeklyBars.From(d.Bars),
             // Són les mateixes mitjanes per sessions, amb el valor que tenien al final de cada setmana.
             Averages = [.. d.Averages.Select(a => a with { Values = [.. weeks.Select(i => a.Values[i])] })],
+            Bands = d.Bands.At(weeks),
             Sessions = WeeksInThreeYears, Weekly = true,
         };
     }

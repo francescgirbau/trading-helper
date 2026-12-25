@@ -3,7 +3,7 @@
 Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees d'accions i descobrir-ne de pròpies.
 
 - **Mercat** (pantalla d'inici): com han anat els índexs i els 11 sectors del S&P 500 en una sessió, una setmana, un mes i un any, amb la tendència dibuixada. Clicar un sector en busca les empreses a «Descobrir».
-- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa. Clicar una idea obre l'anàlisi de l'empresa, i «Edita» permet canviar-la. Clicar una gràfica l'amplia.
+- **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa. Clicar una idea obre l'anàlisi de l'empresa, i «Edita» permet canviar-la. Si una acció perd força (el preu i l'EMA 21 passen per sota de l'EMA 50), el programa ho diu i pots deixar de seguir-la: no s'esborra ni deixa de comptar per a l'autor, però ja no avisa. Clicar una gràfica l'amplia.
 - **Empresa**: veles japoneses amb volum, mitjanes, suports i resistències, les idees desades sobre l'empresa amb la seva gràfica, nou comprovacions explicades (creixement, deute, valoració…) i sis estratègies provades amb fins a deu anys de preus. També hi ha la prova de ruptures: què va passar cada vegada que l'acció va trencar una resistència, sola o amb totes les accions desades a «Idees».
 - **Descobrir**: aplica les mateixes comprovacions a tot un sector del S&P 500 o a empreses espanyoles grans. També filtra per senyals del preu: a prop del màxim o del mínim de l'any, volum inusual o RSI extrem.
 
@@ -46,6 +46,12 @@ Per muntar-lo de zero en un altre compte:
     npx wrangler secret put SYNC_TOKEN           # un secret aleatori llarg
 
 El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, un salt de línia i el secret, tot en Base64. De cada idea guanya l'últim canvi.
+
+### Lectura per a l'anàlisi setmanal
+
+`GET /ideas` retorna, de cada idea que encara se segueix (sense `StoppedOn`), l'acció, la data, el sentit i els preus (entrada o nivell, stop i objectiu). No inclou els textos, els autors, les gràfiques ni les notes. Fa servir un altre secret, `READ_TOKEN`, que no serveix per sincronitzar ni per canviar res. Sense aquest secret, l'accés està tancat:
+
+    npx wrangler secret put READ_TOKEN           # un secret aleatori llarg, diferent de SYNC_TOKEN
 
 ## Coses a saber
 

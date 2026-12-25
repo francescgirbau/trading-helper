@@ -97,7 +97,7 @@
                 <v:ToneColumn Header="Tendència" Binding="{Binding TrendText}" SortMemberPath="TrendValue" Width="150"/>
               </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Classes="muted" Text="Cada nom és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. La gràfica petita són els últims 6 mesos. La tendència és alcista si el preu és per sobre de la seva mitjana de 200 sessions, i baixista si és per sota. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
+            <TextBlock Classes="muted" Text="Cada nom és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. La gràfica petita són els últims 6 mesos. La tendència és alcista si el preu és per sobre de la seva EMA de 200 sessions, i baixista si és per sota. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -146,6 +146,21 @@
               <Border Background="#E3EEFC" BorderBrush="#257DE0" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" Margin="0,0,0,8" IsVisible="{Binding Alerts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
               </Border>
+              <Border Background="#FFF4DC" BorderBrush="#E0A100" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" Margin="0,0,0,8" IsVisible="{Binding Weak.Count}">
+                <ScrollViewer MaxHeight="92">
+                  <ItemsControl ItemsSource="{Binding Weak}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:WeakStock">
+                        <DockPanel Margin="0,2,14,2">
+                          <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="Deixa de seguir" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas.StopWeakCommand}" CommandParameter="{Binding}"/>
+                          <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Text}"/>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+              <CheckBox Content="{Binding StoppedText}" IsChecked="{Binding ShowStopped}" IsVisible="{Binding StoppedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
             <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=OneWay}" Tapped="OnIdeaTapped" Cursor="Hand">
               <DataGrid.Columns>
@@ -207,6 +222,7 @@
                             <TextBlock Classes="h2" Text="{Binding Title}"/>
                             <TextBlock TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" Text="{Binding Text}"/>
                             <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanText}"/>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding MomentumText}"/>
                             <TextBlock Classes="muted" Text="{Binding EmaText}"/>
                             <TextBlock Classes="muted" Text="{Binding DailyText}"/>
                             <TextBlock Classes="muted" Text="{Binding LevelsText}"/>
@@ -227,6 +243,7 @@
                               <Button Content="Entrada a 10 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="10"/>
                               <Button Content="Entrada a 21 setmanes" IsVisible="{Binding !IsWatch}" Command="{Binding UseEmaCommand}" CommandParameter="21"/>
                               <Button Content="Obre a Investing.com" Tag="{Binding Symbol}" Click="OnOpenInvesting"/>
+                              <Button Content="{Binding FollowText}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas.ToggleFollowCommand}"/>
                               <Button Classes="danger" Content="Esborra la idea" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas.DeleteCommand}"/>
                             </WrapPanel>
                             <TextBlock Foreground="#B3261E" TextWrapping="Wrap" Text="{Binding Error}"/>
@@ -348,10 +365,13 @@
                     <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:CompanyViewModel.Ranges}" SelectedIndex="{Binding RangeIndex}"/>
                     <TextBlock Classes="h2" VerticalAlignment="Center" Text="Preu, volum, suports i resistències"/>
                   </DockPanel>
-                  <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="400" Margin="0,8,0,0" Data="{Binding Candles}"/>
+                  <v:CandleChart Tapped="OnZoomCandles" Cursor="Hand" Height="400" Margin="0,8,0,0" Data="{Binding Candles}" ShowBands="{Binding ShowBands}"/>
+                  <CheckBox Content="Bandes de Bollinger" IsChecked="{Binding ShowBands}"/>
                   <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding LevelsText}"/>
                   <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.Explanation}"/>
-                  <TextBlock Classes="muted" Text="Clica la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents. SMA és la simple."/>
+                  <TextBlock TextWrapping="Wrap" Margin="0,4" Text="{Binding BandsText}" IsVisible="{Binding ShowBands}"/>
+                  <TextBlock Classes="muted" Text="{x:Static vm:LevelTexts.BandsExplanation}" IsVisible="{Binding ShowBands}"/>
+                  <TextBlock Classes="muted" Text="Clica la gràfica per ampliar-la. Cada vela és un dia, o una setmana si tries 3 anys: el cos va de l'obertura al tancament i la línia fina, del mínim al màxim. Verda si tanca més amunt d'on ha obert, vermella si tanca més avall. EMA és la mitjana exponencial, que dona més pes als preus recents."/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="100 € invertits al principi, amb dividends"/>
                   <v:LineChart Height="280" Series="{Binding PriceChart}"/>
                   <TextBlock Classes="h2" Margin="0,14,0,0" Text="Prova amb dades històriques"/>
