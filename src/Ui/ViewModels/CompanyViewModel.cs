@@ -30,7 +30,7 @@ public sealed record BacktestRow(BacktestResult Result)
     public int Trades => Result.Trades;
 }
 
-public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Func<string, IReadOnlyList<Bar>, IReadOnlyList<SharedIdea>>? ideasAbout = null) : ObservableObject
+public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Func<string, IReadOnlyList<Bar>, IReadOnlyList<SharedIdea>>? ideasAbout = null, Func<IReadOnlyList<string>>? mySymbols = null) : ObservableObject
 {
     private CancellationTokenSource? _running;
 
@@ -57,6 +57,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
 
     public ObservableCollection<CheckRow> Checks { get; } = [];
     public ObservableCollection<BacktestRow> Backtests { get; } = [];
+    public BreakoutsViewModel Breakouts { get; } = new(data, mySymbols ?? (() => []));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Analyze()
@@ -83,9 +84,15 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
             PriceHistory? fund = null;
             try { if (sector is not null) fund = await data.GetPricesAsync(sector.Fund, cts.Token); }
             catch (DataException e) { warning += $" No he pogut comparar amb el sector: {e.Message}"; }
+            // A part, perquè al mòbil les proves històriques poden trigar prou per encallar la pantalla.
+            var bars = prices.Bars;
+            var closed = prices.ClosedBars;
+            var tests = await Task.Run(() => Backtester.HasEnoughData(bars) ? Backtester.Strategies.Select(s => new BacktestRow(Backtester.Run(bars, s))).ToList() : []);
+            var breakouts = await Task.Run(() => Backtester.HasEnoughData(closed) ? Core.Breakouts.Study(symbol, closed) : null);
             if (cts.IsCancellationRequested) return;
 
-            Show(prices, fundamentals, index, benchmark);
+            Show(prices, fundamentals, index, benchmark, tests);
+            Breakouts.Show(breakouts);
             Compare(prices, index, benchmark, fund, sector);
             Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt, fund?.SavedAt)} {warning.Trim()}".Trim();
         }
@@ -103,7 +110,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         Comparison = rows.Count > 0 ? [.. rows, stock] : [];
     }
 
-    private void Show(PriceHistory prices, Fundamentals? fundamentals, PriceHistory? index, string benchmark)
+    private void Show(PriceHistory prices, Fundamentals? fundamentals, PriceHistory? index, string benchmark, List<BacktestRow> tests)
     {
         var bars = prices.Bars;
         var company = Universe.Find(prices.Symbol);
@@ -130,9 +137,9 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         LevelsText = LevelTexts.Describe(levels, bars[^1].Close);
 
         Backtests.Clear();
-        if (Backtester.HasEnoughData(bars))
+        if (tests.Count > 0)
         {
-            foreach (var s in Backtester.Strategies) Backtests.Add(new(Backtester.Run(bars, s)));
+            foreach (var t in tests) Backtests.Add(t);
             SelectedBacktest = Backtests[1];
             BacktestNote = "Compara cada estratègia amb «Comprar i mantenir». Si només funciona en una de les dues meitats, segurament va ser sort. El passat no garanteix el futur.";
         }
