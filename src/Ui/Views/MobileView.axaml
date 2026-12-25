@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views"
+             xmlns:vm="using:TradingHelper.App.ViewModels" xmlns:v="using:TradingHelper.App.Views" xmlns:core="using:TradingHelper.Core"
              x:Class="TradingHelper.App.Views.MobileView" x:DataType="vm:MainViewModel" Background="{StaticResource Canvas}">
   <UserControl.Styles>
     <Style Selector="Button"><Setter Property="MinHeight" Value="44"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
@@ -290,6 +290,23 @@
                 <TextBlock TextWrapping="Wrap" Text="{Binding ComparisonText}"/>
               </StackPanel>
             </Border>
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Dades clau"/>
+                <ItemsControl ItemsSource="{Binding Figures}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="core:KeyFigure">
+                      <StackPanel>
+                        <TextBlock Classes="muted" FontSize="13" Text="{Binding Title}"/>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Value}"/>
+                        <TextBlock Classes="muted" FontSize="12" Text="{Binding Why}"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
             <ItemsControl ItemsSource="{Binding Checks}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CheckRow">
@@ -342,6 +359,7 @@
       <Grid DataContext="{Binding Discover}" x:DataType="vm:DiscoverViewModel" RowDefinitions="Auto,*" Margin="16,14,16,0">
         <StackPanel Spacing="10" Margin="0,0,0,10">
           <ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{Binding Sectors}" SelectedItem="{Binding Sector}"/>
+          <ComboBox HorizontalAlignment="Stretch" MinHeight="44" ItemsSource="{Binding Signals}" SelectedItem="{Binding Signal}"/>
           <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button Classes="accent" Content="Busca" Command="{Binding ScanCommand}"/>
             <Button Content="Atura" Command="{Binding ScanCancelCommand}"/>
@@ -359,11 +377,12 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ScreenRow">
               <Border Classes="card" Tapped="OnScreenTapped">
-                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                   <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Header}"/>
                   <TextBlock Grid.Column="1" Text="{Binding Score}"/>
                   <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="13" TextWrapping="Wrap" Text="{Binding Figures}"/>
-                  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="13" Classes="muted" Text="{Binding Failed, StringFormat='Falla en: {0}'}" IsVisible="{Binding Failed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="13" TextWrapping="Wrap" Text="{Binding SignalFigures}"/>
+                  <TextBlock Grid.Row="3" Grid.ColumnSpan="2" FontSize="13" Classes="muted" Text="{Binding Failed, StringFormat='Falla en: {0}'}" IsVisible="{Binding Failed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </Grid>
               </Border>
             </DataTemplate>

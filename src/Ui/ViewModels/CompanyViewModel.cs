@@ -52,6 +52,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
     /// <summary>El mercat, el sector (si és del S&amp;P 500) i l'acció, per veure si puja ella o puja tot.</summary>
     [ObservableProperty] private IReadOnlyList<MovesRow> _comparison = [];
     [ObservableProperty] private string _comparisonText = "";
+    [ObservableProperty] private IReadOnlyList<KeyFigure> _figures = [];
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
 
@@ -111,6 +112,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         Title = $"{prices.Name} ({prices.Symbol})";
         Summary = $"Passa {report.Good} de {report.Known} comprovacions i en falla {report.Bad}. " +
                   $"Últim tancament: {bars[^1].Close.ToString("N2", Format.Catalan)} {prices.Currency}, {Format.Date(bars[^1].Date)}.";
+        Figures = KeyFigures.Of(prices, fundamentals);
         Investing = new(notes, prices);
         Checks.Clear();
         foreach (var c in report.Checks) Checks.Add(new(c));

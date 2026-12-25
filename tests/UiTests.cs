@@ -219,6 +219,10 @@ public class UiTests
             main.Discover.MaximumBad = 0;
             Assert.All(main.Discover.Rows, r => Assert.Equal(0, r.Result.Report.Bad));
             main.Discover.MaximumBad = 9;
+            main.Discover.Signal = SignalFilter.All[1];
+            Assert.All(main.Discover.Rows, r => Assert.True(r.High >= -0.03));
+            Assert.Equal(8, main.Company.Figures.Count);
+            main.Discover.Signal = SignalFilter.All[0];
 
             // El mercat es carrega en obrir la pestanya, i clicar un sector el busca a «Descobrir».
             main.SelectedTab = Tabs.Market;
