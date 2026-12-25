@@ -10,6 +10,12 @@ public sealed record ZoomedChart(string Title, Bitmap? Image)
     public bool IsOurs => Image is null;
 }
 
+/// <summary>Posició de cada pestanya, al PC i al mòbil. La primera és la que es veu en obrir el programa.</summary>
+public static class Tabs
+{
+    public const int Market = 0, Ideas = 1, Company = 2, Discover = 3;
+}
+
 public partial class MainViewModel : ObservableObject
 {
     [ObservableProperty] private int _selectedTab;
@@ -22,12 +28,25 @@ public partial class MainViewModel : ObservableObject
         Ideas = new IdeasViewModel(data, store, notes, sync, seen, OpenCompany);
         Company = new CompanyViewModel(data, notes, Ideas.About);
         Discover = new DiscoverViewModel(data, OpenCompany);
+        Market = new MarketViewModel(data, OpenSector);
     }
 
     public UpdateViewModel Update { get; }
     public IdeasViewModel Ideas { get; }
     public CompanyViewModel Company { get; }
     public DiscoverViewModel Discover { get; }
+    public MarketViewModel Market { get; }
+
+    partial void OnSelectedTabChanged(int value) { if (value == Tabs.Market) Market.RefreshCommand.Execute(null); }
+
+    private void OpenSector(Sector sector)
+    {
+        SelectedTab = Tabs.Discover;
+        _ = Discover.ShowAsync(sector);
+    }
+
+    [RelayCommand]
+    private void ShowIdeas() => SelectedTab = Tabs.Ideas;
 
     /// <summary>Amplia la imatge que ha adjuntat l'usuari o, sense imatge, la nostra gràfica de l'empresa.</summary>
     [RelayCommand]
@@ -40,13 +59,13 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void EditIdea(SharedIdea idea)
     {
-        SelectedTab = 0;
+        SelectedTab = Tabs.Ideas;
         Ideas.EditCommand.Execute(idea.Row);
     }
 
     private void OpenCompany(string symbol)
     {
-        SelectedTab = 1;
+        SelectedTab = Tabs.Company;
         Company.Symbol = symbol;
         Company.AnalyzeCommand.Execute(null);
     }

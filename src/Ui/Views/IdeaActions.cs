@@ -17,6 +17,12 @@ internal static class IdeaActions
         await top.Launcher.LaunchUriAsync(symbol.Length == 0 ? new Uri("https://es.investing.com/pro") : InvestingNotes.SearchPage(symbol));
     }
 
+    /// <summary>El mapa d'empreses de Finviz, al navegador: el programa no en llegeix cap dada.</summary>
+    public static async Task OpenMap(object? sender)
+    {
+        if (sender is Control control && TopLevel.GetTopLevel(control) is { } top) await top.Launcher.LaunchUriAsync(new Uri("https://finviz.com/map"));
+    }
+
     public static Task PasteChart(object? sender) => Run(sender, async (top, detail) =>
     {
         using var image = top.Clipboard is { } clipboard ? await clipboard.TryGetBitmapAsync() : null;

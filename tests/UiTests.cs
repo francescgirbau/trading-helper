@@ -60,10 +60,12 @@ public class UiTests
             window.Show();
             Assert.Matches(@"^Trading Helper \d+\.\d+\.\d+$", window.Title);
             Assert.False(window.FindControl<Border>("UpdateBar")!.IsVisible);
+            Assert.Equal(Tabs.Market, main.SelectedTab); // la primera pantalla en obrir el programa
+            main.SelectedTab = Tabs.Ideas;
             Shot("0-buit");
-            main.SelectedTab = 1;
+            main.SelectedTab = Tabs.Company;
             Shot("6-empresa-buida");
-            main.SelectedTab = 0;
+            main.SelectedTab = Tabs.Ideas;
             var t = DateTime.Today;
             string When(int days) => t.AddDays(-days).ToString("dd'/'MM'/'yyyy", null) + " 15:41";
             main.Ideas.Pasted = $"Marc — {When(200)}\nCompro $NVDA i $AMD, crec que pujaran\nPau — {When(120)}\nPosaria un short a $TSLA\nMarc — {When(60)}\nSAN.MC sembla barata\nAnna — {When(40)}\n$ZZZZ to the moon, i també KO";
@@ -117,6 +119,11 @@ public class UiTests
             Assert.Matches("SHOP (és|va)", main.Ideas.Alerts);
             await main.Ideas.Detail!.SetChart(window.CaptureRenderedFrame()!);
             Shot("7-vigilar");
+            // Els avisos també es veuen a la pantalla d'inici, i clicar-los porta a les idees.
+            main.SelectedTab = Tabs.Market;
+            Dispatcher.UIThread.RunJobs();
+            Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(b => b.IsEffectivelyVisible && b.Text == main.Ideas.Alerts));
+            Assert.Equal(Tabs.Ideas, main.SelectedTab);
             main.Ideas.OpenCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.NotNull(Assert.Single(main.Company.SharedIdeas).Chart);
@@ -163,9 +170,11 @@ public class UiTests
             main.Ideas.CloseDetailCommand.Execute(null);
             Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true }));
             Assert.Null(main.Ideas.Detail);
-            Assert.Equal(1, main.SelectedTab);
+            Assert.Equal(Tabs.Company, main.SelectedTab);
             Assert.True(main.Company.HasResult);
             Assert.Contains("vegades el que es mou", main.Company.MoveText);
+            Assert.Equal(["S&P 500", "Tecnologia", "NVDA"], main.Company.Comparison.Select(r => r.Name));
+            Assert.Contains("el seu sector", main.Company.ComparisonText);
             Assert.Equal(5, main.Company.Backtests.Count);
             Assert.Equal(["EMA 21", "SMA 50", "SMA 200"], main.Company.Candles!.Averages.Select(a => a.Name));
             Assert.Equal(126, main.Company.Candles.Sessions);
@@ -179,12 +188,12 @@ public class UiTests
             main.Company.RangeIndex = 1;
             Assert.False(main.Company.Candles.Weekly);
             Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b is { Content: "Edita la idea", IsEffectivelyVisible: true }));
-            Assert.Equal((0, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
+            Assert.Equal((Tabs.Ideas, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
             main.Ideas.CloseDetailCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b is { Content: "Edita", IsEffectivelyVisible: true, DataContext: IdeaRow { Symbol: "NVDA" } }));
-            Assert.Equal((0, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
-            main.SelectedTab = 1;
+            Assert.Equal((Tabs.Ideas, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
+            main.SelectedTab = Tabs.Company;
             var investing = main.Company.Investing!;
             investing.FairValue = "x";
             investing.SaveCommand.Execute(null);
@@ -203,12 +212,23 @@ public class UiTests
             Assert.False(main.Company.HasResult);
             Assert.Contains("ZZZZ", main.Company.Message);
 
-            main.SelectedTab = 2;
+            main.SelectedTab = Tabs.Discover;
             await main.Discover.ScanCommand.ExecuteAsync(null);
             Assert.NotEmpty(main.Discover.Rows);
             Shot("4-descobrir");
             main.Discover.MaximumBad = 0;
             Assert.All(main.Discover.Rows, r => Assert.Equal(0, r.Result.Report.Bad));
+            main.Discover.MaximumBad = 9;
+
+            // El mercat es carrega en obrir la pestanya, i clicar un sector el busca a «Descobrir».
+            main.SelectedTab = Tabs.Market;
+            Assert.Equal((4, 11), (main.Market.Markets.Count, main.Market.Sectors.Count));
+            Assert.Equal(main.Market.Sectors.OrderByDescending(r => r.MonthValue), main.Market.Sectors);
+            Assert.Contains("dels 11 sectors", main.Market.Summary);
+            Shot("10-mercat");
+            Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(b => b is { Text: "Energia", IsEffectivelyVisible: true }));
+            Assert.Equal((Tabs.Discover, "EUA · Energia"), (main.SelectedTab, main.Discover.Sector.Name));
+            Assert.Equal(main.Discover.Sector.Companies.Count, main.Discover.Rows.Count);
 
             void Shot(string name)
             {
@@ -217,6 +237,7 @@ public class UiTests
                 Assert.NotNull(frame);
                 if (shots is not null) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
             }
+            return true; // sense resultat, Dispatch no espera el final i la prova passaria encara que fallés
         }, CancellationToken.None);
     }
 
@@ -232,6 +253,8 @@ public class UiTests
             var view = new MobileView { DataContext = main };
             var window = new Window { Width = 360, Height = 740, Content = view };
             window.Show();
+            main.SelectedTab = Tabs.Ideas;
+            Dispatcher.UIThread.RunJobs();
             Expander(view).IsExpanded = true;
             main.Ideas.Pasted = "Marc — 05/06/2026 15:41\nCompro $NVDA\nPau — 24/08/2026 15:41\n$AVGO acercamiento a la EMAS, entrada con STOP ajustado";
             main.Ideas.SearchCommand.Execute(null);
@@ -253,7 +276,7 @@ public class UiTests
             var name = view.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true });
             name.BringIntoView();
             Click(window, name);
-            Assert.Equal((1, "NVDA"), (main.SelectedTab, main.Company.Symbol));
+            Assert.Equal((Tabs.Company, "NVDA"), (main.SelectedTab, main.Company.Symbol));
             Assert.Null(main.Ideas.Detail);
             Shot("m4-empresa");
             Assert.Equal(0, view.FindControl<ScrollViewer>("CompanyScroll")!.Offset.Y);
@@ -266,13 +289,19 @@ public class UiTests
             var backFromZoom = new RoutedEventArgs(TopLevel.BackRequestedEvent);
             window.RaiseEvent(backFromZoom);
             Assert.Null(main.Zoomed);
-            Assert.Equal(1, main.SelectedTab);
-            main.SelectedTab = 2;
+            Assert.Equal(Tabs.Company, main.SelectedTab);
+            main.SelectedTab = Tabs.Discover;
             await main.Discover.ScanCommand.ExecuteAsync(null);
             Shot("m6-descobrir");
+            main.SelectedTab = Tabs.Market;
+            Shot("m9-mercat");
+            var sector = view.GetVisualDescendants().OfType<TextBlock>().First(b => b is { Text: "Energia", IsEffectivelyVisible: true });
+            sector.BringIntoView();
+            Click(window, sector);
+            Assert.Equal((Tabs.Discover, "EUA · Energia"), (main.SelectedTab, main.Discover.Sector.Name));
             await main.Update.CheckCommand.ExecuteAsync(null);
             Assert.True(view.FindControl<Border>("UpdateBar")!.IsVisible);
-            main.SelectedTab = 0;
+            main.SelectedTab = Tabs.Ideas;
             Shot("m7-versio-nova");
 
             void Shot(string name)
@@ -281,6 +310,7 @@ public class UiTests
                 var frame = window.CaptureRenderedFrame()!;
                 if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) { using var f = File.Create(Path.Combine(shots, name + ".png")); frame.Save(f, new PngBitmapEncoderOptions()); }
             }
+            return true; // sense resultat, Dispatch no espera el final i la prova passaria encara que fallés
         }, CancellationToken.None);
 
         static Expander Expander(MobileView view) => view.GetVisualDescendants().OfType<Expander>().First();
@@ -288,6 +318,8 @@ public class UiTests
 
     private static void Click(Window window, Control c)
     {
+        Dispatcher.UIThread.RunJobs();
+        c.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         var p = c.TranslatePoint(new(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
         window.MouseDown(p, MouseButton.Left); window.MouseUp(p, MouseButton.Left);

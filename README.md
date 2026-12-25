@@ -2,6 +2,7 @@
 
 Programa en C# (.NET 10 i Avalonia) per a Windows i Android per contrastar idees d'accions i descobrir-ne de pròpies.
 
+- **Mercat** (pantalla d'inici): com han anat els índexs i els 11 sectors del S&P 500 en una sessió, una setmana, un mes i un any, amb la tendència dibuixada. Clicar un sector en busca les empreses a «Descobrir».
 - **Idees**: enganxa missatges del Discord; el programa troba les accions, mira com han anat des de l'endemà i ho compara amb l'índex. També resumeix qui encerta més. Cada idea pot portar la seva gràfica i un pla (entrada, stop i objectiu) que el programa segueix dia a dia. Les idees «A vigilar» no diuen si pujarà o baixarà: tenen un nivell i el programa avisa quan el preu el passa. Clicar una idea obre l'anàlisi de l'empresa, i «Edita» permet canviar-la. Clicar una gràfica l'amplia.
 - **Empresa**: veles japoneses amb volum, mitjanes, suports i resistències, les idees desades sobre l'empresa amb la seva gràfica, nou comprovacions explicades (creixement, deute, valoració…) i cinc estratègies provades amb fins a deu anys de preus.
 - **Descobrir**: aplica les mateixes comprovacions a tot un sector del S&P 500 o a empreses espanyoles grans.
@@ -58,5 +59,6 @@ El codi que s'enganxa a cada aparell és `TH1.` seguit de l'adreça del Worker, 
 - Seguiment dels plans: si un mateix dia es toquen l'stop i l'objectiu, compta l'stop. El dia del missatge no compta.
 - Suports i resistències (`src/Core/PriceLevels.cs`): zones on el preu ha girat almenys dues vegades l'últim any. Un gir és un màxim o mínim respecte de les 5 sessions de cada costat, i per això els més recents triguen 5 sessions a comptar.
 - L'índex de comparació és l'ETF SPY (S&P 500) per a accions dels EUA i EXSA.DE (STOXX Europe 600) per a símbols amb borsa, com SAN.MC. No es converteixen divises.
+- Mercat i «Puja l'acció o puja tot?» (`src/Core/Market.cs`): cada sector és el seu ETF Select Sector SPDR (XLK, XLE…). Una acció es compara amb el seu sector només si és al S&P 500; si no, només amb l'índex. Per sota de 3 punts de diferència en un mes, el programa diu que s'han mogut igual; és un criteri nostre.
 - La llista del S&P 500 ve de github.com/datasets/s-and-p-500-companies. Només inclou les empreses que hi són avui, i això fa que el passat sembli millor del que va ser.
 - No és assessorament financer.

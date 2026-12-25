@@ -24,6 +24,11 @@ public partial class MainWindow : Window
         if (e.Source is Visual v && v.FindAncestorOfType<Button>(true) is null && v.FindAncestorOfType<DataGridRow>(true)?.DataContext is IdeaRow row)
             (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(row);
     }
+    private void OnAlertsTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.ShowIdeasCommand.Execute(null);
+    private void OnSectorTapped(object? sender, TappedEventArgs e)
+    {
+        if ((e.Source as Visual)?.FindAncestorOfType<DataGridRow>(true)?.DataContext is MovesRow row) (DataContext as MainViewModel)?.Market.OpenCommand.Execute(row);
+    }
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.Discover.OpenCommand.Execute(null);
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -37,6 +42,7 @@ public partial class MainWindow : Window
         if ((sender as Image)?.Source is Bitmap image) (DataContext as MainViewModel)?.ZoomCommand.Execute(image);
     }
     private async void OnOpenInvesting(object? sender, RoutedEventArgs e) => await IdeaActions.OpenInvesting(sender);
+    private async void OnOpenMap(object? sender, RoutedEventArgs e) => await IdeaActions.OpenMap(sender);
     private async void OnPasteChart(object? sender, RoutedEventArgs e) => await IdeaActions.PasteChart(sender);
     private async void OnPickChart(object? sender, RoutedEventArgs e) => await IdeaActions.PickChart(sender);
 }

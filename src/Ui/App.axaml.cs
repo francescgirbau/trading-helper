@@ -17,12 +17,13 @@ public class App : Application
     public static Action? Watching { get; set; }
 
     private static MainViewModel? _shared;
+    private static bool _startAtIdeas;
 
     /// <summary>Ensenya les idees amb els preus d'ara. Es crida en tocar una notificació; si el programa s'acaba d'obrir, ja ho fa <see cref="Start"/>.</summary>
     public static void ShowIdeas()
     {
-        if (_shared is not { } main) return;
-        main.SelectedTab = 0;
+        if (_shared is not { } main) { _startAtIdeas = true; return; }
+        main.SelectedTab = Tabs.Ideas;
         if (main.Ideas.RefreshCommand.CanExecute(null)) main.Ideas.RefreshCommand.Execute(null);
     }
 
@@ -45,6 +46,7 @@ public class App : Application
                     {
                         _shared = CreateMain();
                         _shared.Company.RangeIndex = 0; // en una pantalla estreta, amb més mesos les veles queden massa primes
+                        if (_startAtIdeas) _shared.SelectedTab = Tabs.Ideas;
                         Start(_shared);
                     }
                     return new MobileView { DataContext = _shared };
@@ -57,6 +59,7 @@ public class App : Application
     private static void Start(MainViewModel main)
     {
         main.Ideas.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IdeasViewModel.IsWatching) && main.Ideas.IsWatching) Watching?.Invoke(); };
+        main.Market.RefreshCommand.Execute(null);
         main.Ideas.RefreshCommand.Execute(null);
         main.Update.CheckCommand.Execute(null);
         // El programa pot quedar-se obert molts dies.

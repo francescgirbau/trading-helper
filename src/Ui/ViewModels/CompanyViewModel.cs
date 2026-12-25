@@ -49,6 +49,9 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
     [ObservableProperty] private int _rangeIndex = 1;
     [ObservableProperty] private string _levelsText = "";
     [ObservableProperty] private string _moveText = "";
+    /// <summary>El mercat, el sector (si és del S&amp;P 500) i l'acció, per veure si puja ella o puja tot.</summary>
+    [ObservableProperty] private IReadOnlyList<MovesRow> _comparison = [];
+    [ObservableProperty] private string _comparisonText = "";
     [ObservableProperty] private IReadOnlyList<ChartSeries> _backtestChart = [];
     [ObservableProperty] private BacktestRow? _selectedBacktest;
 
@@ -76,13 +79,28 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
             PriceHistory? index = null;
             try { index = await data.GetPricesAsync(benchmark, cts.Token); }
             catch (DataException e) { warning += $" No he pogut comparar amb l'índex: {e.Message}"; }
+            var sector = Sector.Of(symbol);
+            PriceHistory? fund = null;
+            try { if (sector is not null) fund = await data.GetPricesAsync(sector.Fund, cts.Token); }
+            catch (DataException e) { warning += $" No he pogut comparar amb el sector: {e.Message}"; }
             if (cts.IsCancellationRequested) return;
 
             Show(prices, fundamentals, index, benchmark);
-            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt)} {warning.Trim()}".Trim();
+            Compare(prices, index, benchmark, fund, sector);
+            Message = $"{Format.SavedNotice(prices.SavedAt, fundamentals?.SavedAt, index?.SavedAt, fund?.SavedAt)} {warning.Trim()}".Trim();
         }
         catch (DataException e) when (!cts.IsCancellationRequested) { Message = e.Message; }
         catch (OperationCanceledException) { /* s'ha demanat una altra empresa */ }
+    }
+
+    private void Compare(PriceHistory prices, PriceHistory? index, string benchmark, PriceHistory? fund, Sector? sector)
+    {
+        var stock = new MovesRow(prices.Symbol, prices.Symbol, Moves.Of(prices.Bars));
+        var rows = new List<MovesRow>();
+        if (index is not null) rows.Add(new(Benchmarks.NameOf(benchmark), benchmark, Moves.Of(index.Bars)));
+        if (fund is not null) rows.Add(new(sector!.Name, sector.Fund, Moves.Of(fund.Bars), sector));
+        ComparisonText = rows.Count > 0 ? MarketSummary.Compare(stock.Moves, rows[^1].Moves, fund is not null) : "";
+        Comparison = rows.Count > 0 ? [.. rows, stock] : [];
     }
 
     private void Show(PriceHistory prices, Fundamentals? fundamentals, PriceHistory? index, string benchmark)
