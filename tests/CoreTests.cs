@@ -247,9 +247,38 @@ public class YahooTests
         store.Save([idea]);
         Assert.Single(await Check());
 
+        idea.StoppedOn = new(2026, 12, 23); // si ja no la segueix, no avisa
+        store.Save([idea]);
+        Assert.Empty(await Check());
+        idea.StoppedOn = null;
+        store.Save([idea]);
+
         web.Offline = true; // sense connexió no falla
         clock.Now = clock.Now.AddDays(2);
         Assert.Single(await Check());
+    }
+
+    [Fact]
+    public void Momentum_is_lost_after_a_real_fall_but_not_after_one_bad_day()
+    {
+        // Puja 150 sessions, té un sol dia dolent a la 120, i després cau.
+        var bars = BacktestTests.Bars(200, i => i == 120 ? 140 : i <= 150 ? 100 + i : 250 - (i - 150) * 2.0);
+        Idea Of(Direction d, int day) => new() { Direction = d, Date = bars[day].Date };
+        Momentum At(Idea idea, int last) => Momentum.For(idea, [.. bars.Take(last + 1)])!;
+
+        var bullish = Of(Direction.Bullish, 100);
+        Assert.Null(At(bullish, 120).LostOn);
+        Assert.Null(At(bullish, 150).LostOn);
+        var lost = At(bullish, 199);
+        Assert.InRange(lost.LostOn!.Value, bars[155].Date, bars[185].Date);
+        Assert.True(lost.LostSince(bullish));
+        Assert.False(lost.LostSince(Of(Direction.Bullish, 195))); // quan va sortir la idea ja no en tenia
+        Assert.True(At(Of(Direction.Watch, 100), 199).LostSince(bullish));
+
+        // Per a una idea baixista és al revés: ara és quan té força.
+        Assert.NotNull(At(Of(Direction.Bearish, 100), 150).LostOn);
+        Assert.Null(At(Of(Direction.Bearish, 100), 199).LostOn);
+        Assert.Null(Momentum.For(bullish, [.. bars.Take(40)]));
     }
 
     [Fact]

@@ -28,6 +28,7 @@ internal sealed class FakeData : IMarketData
             {
                 var open = p * (1 + (day.NextDouble() - 0.5) * 0.01);
                 p *= 1 + drift + (rnd.NextDouble() - 0.5) * 0.035;
+                if (symbol == "PYPL" && d > DateOnly.FromDateTime(DateTime.Today).AddDays(-60)) p *= 0.99; // perd força
                 bars.Add(new(d, p, p, Math.Max(open, p) * (1 + day.NextDouble() * 0.01), Math.Min(open, p) * (1 - day.NextDouble() * 0.01), open, 2e7 + day.NextDouble() * 5e7));
             }
         return Task.FromResult(new PriceHistory(symbol, Universe.Find(symbol).Name, "USD", bars));
@@ -173,6 +174,7 @@ public class UiTests
             main.Ideas.SelectedRow = main.Ideas.Rows.First(r => r.Symbol == "NVDA");
             // Clicar la fila obre l'anàlisi; el botó «Edita», el detall.
             main.Ideas.CloseDetailCommand.Execute(null);
+            window.Height = 1200; // hi han de cabre totes les files
             Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(t => t is { Text: "NVDA", IsEffectivelyVisible: true }));
             Assert.Null(main.Ideas.Detail);
             Assert.Equal(Tabs.Company, main.SelectedTab);
@@ -197,6 +199,7 @@ public class UiTests
             main.Ideas.CloseDetailCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b is { Content: "Edita", IsEffectivelyVisible: true, DataContext: IdeaRow { Symbol: "NVDA" } }));
+            window.Height = 820;
             Assert.Equal((Tabs.Ideas, "NVDA"), (main.SelectedTab, main.Ideas.Detail!.Symbol));
             main.SelectedTab = Tabs.Company;
             var investing = main.Company.Investing!;
@@ -244,6 +247,66 @@ public class UiTests
             }
             return true; // sense resultat, Dispatch no espera el final i la prova passaria encara que fallés
         }, CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Weak_idea_can_be_stopped_and_followed_again(bool mobile)
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+        await session.Dispatch(async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory().FullName;
+            var store = new IdeaStore(Path.Combine(folder, "idees.json"));
+            var date = DateOnly.FromDateTime(DateTime.Today).AddDays(-90);
+            store.Save([new() { Symbol = "PYPL", Author = "Vulcano", Date = date, Direction = Direction.Watch, Entry = 1 }, new() { Symbol = "NVDA", Author = "Vulcano", Date = date, Direction = Direction.Bearish }]);
+            var main = CreateMain(folder);
+            main.SelectedTab = Tabs.Ideas;
+            Window window = mobile ? new Window { Width = 390, Height = 1500, Content = new MobileView { DataContext = main } } : new MainWindow { DataContext = main, Width = 1360, Height = 900 };
+            window.Show();
+            await main.Ideas.RefreshCommand.ExecuteAsync(null);
+            Assert.StartsWith("PYPL: ha perdut força: el ", main.Ideas.Weak.First(w => w.Rows[0].Symbol == "PYPL").Text);
+            Assert.True(main.Ideas.IsWatching);
+            Shot("avis");
+
+            await Press("Deixa de seguir");
+            Assert.DoesNotContain(main.Ideas.Rows, r => r.Symbol == "PYPL");
+            Assert.DoesNotContain(main.Ideas.Weak, w => w.Rows[0].Symbol == "PYPL");
+            Assert.False(main.Ideas.IsWatching);
+            Assert.DoesNotContain("PYPL", main.Ideas.Alerts);
+            Assert.NotNull(store.Load().Single(i => i.Symbol == "PYPL").StoppedOn); // no s'ha esborrat
+
+            main.Ideas.ShowStopped = true;
+            var row = main.Ideas.Rows.Single(r => r.Symbol == "PYPL");
+            Assert.Equal("Ja no la segueixes", row.PlanText);
+            Shot("mostrades");
+            main.Ideas.EditCommand.Execute(row);
+            Shot("detall");
+            await Press("Torna a seguir");
+            Assert.Null(store.Load().Single(i => i.Symbol == "PYPL").StoppedOn);
+            Assert.Equal("", main.Ideas.StoppedText);
+            Assert.Contains(main.Ideas.Weak, w => w.Rows[0].Symbol == "PYPL");
+            return true;
+
+            async Task Press(string text)
+            {
+                Dispatcher.UIThread.RunJobs();
+                var button = window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == text);
+                button.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                Click(window, button);
+                for (var i = 0; i < 100 && (main.Ideas.StopWeakCommand.IsRunning || main.Ideas.ToggleFollowCommand.IsRunning); i++) await Task.Delay(20);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            void Shot(string name)
+            {
+                Dispatcher.UIThread.RunJobs();
+                var frame = window.CaptureRenderedFrame()!;
+                if (Environment.GetEnvironmentVariable("SCREENSHOTS") is { } shots) frame.Save(Path.Combine(shots, $"12-{(mobile ? "mobil" : "pc")}-{name}.png"), new PngBitmapEncoderOptions());
+            }
+        }, default);
     }
 
     [Fact]

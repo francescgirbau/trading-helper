@@ -72,6 +72,8 @@ public sealed class Idea
     public double? Target { get; set; }
     /// <summary>Nom del fitxer de la gràfica, dins de la carpeta de gràfiques.</summary>
     public string? Chart { get; set; }
+    /// <summary>Dia que la persona va deixar de seguir la idea. Es conserva amb tot, però ja no avisa. Null si la segueix.</summary>
+    public DateOnly? StoppedOn { get; set; }
     /// <summary>Moment de l'últim canvi (mil·lisegons Unix), per saber quina versió és la bona en sincronitzar.</summary>
     public long Updated { get; set; }
     public void Touch() => Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

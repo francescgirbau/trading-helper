@@ -133,6 +133,19 @@
             <Border Background="#E3EEFC" BorderBrush="#257DE0" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" IsVisible="{Binding Alerts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
             </Border>
+            <Border Background="#FFF4DC" BorderBrush="#E0A100" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" IsVisible="{Binding Weak.Count}">
+              <ItemsControl ItemsSource="{Binding Weak}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:WeakStock">
+                    <StackPanel Spacing="6" Margin="0,2">
+                      <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
+                      <Button Content="Deixa de seguir" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.StopWeakCommand}" CommandParameter="{Binding}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <CheckBox Content="{Binding StoppedText}" IsChecked="{Binding ShowStopped}" IsVisible="{Binding StoppedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" Text="Encara no hi ha cap idea. Afegeix-ne una i et diré si hauria guanyat més que comprar l'índex."/>
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
@@ -193,6 +206,7 @@
                     <Border Classes="brand"><TextBlock Classes="h2 onbrand" TextWrapping="Wrap" Text="{Binding Title}"/></Border>
                     <TextBlock TextWrapping="Wrap" Text="{Binding Text}"/>
                     <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding PlanText}"/>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding MomentumText}"/>
                     <TextBlock Classes="muted" Text="{Binding EmaText}"/>
                     <TextBlock Classes="muted" Text="{Binding DailyText}"/>
                     <TextBlock Classes="muted" Text="{Binding LevelsText}"/>
@@ -220,6 +234,7 @@
                     </WrapPanel>
                     <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,16,0,0">
                       <Button Content="Analitza l'empresa" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.OpenCommand}"/>
+                      <Button Content="{Binding FollowText}" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.ToggleFollowCommand}"/>
                       <Button Classes="danger" Content="Esborra la idea" Command="{Binding $parent[v:MobileView].((vm:MainViewModel)DataContext).Ideas.DeleteCommand}"/>
                     </WrapPanel>
                   </StackPanel>

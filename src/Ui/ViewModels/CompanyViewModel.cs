@@ -125,7 +125,7 @@ public partial class CompanyViewModel(IMarketData data, InvestingNotes notes, Fu
         PriceChart = series;
         var levels = PriceLevels.Find(bars);
         SharedIdeas = ideasAbout?.Invoke(prices.Symbol, bars) ?? [];
-        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea.Direction == Direction.Watch).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
+        double[] watched = [.. SharedIdeas.Where(i => i.Row.Idea is { Direction: Direction.Watch, StoppedOn: null }).Select(i => i.Row.Idea.Entry).OfType<double>().Distinct()];
         _daily = new(bars, MovingAverage.Daily(bars), levels, 0, watched, BollingerBands.Daily(bars));
         BandsText = LevelTexts.Describe(_daily.Bands, bars[^1].Close);
         ShowRange();
