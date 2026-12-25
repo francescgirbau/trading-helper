@@ -35,13 +35,13 @@ public partial class MobileView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>El botó «enrere» tanca la gràfica ampliada o el detall, o torna a Idees abans de sortir del programa.</summary>
+    /// <summary>El botó «enrere» tanca la gràfica ampliada o el detall, o torna al mercat abans de sortir del programa.</summary>
     private void OnBack(object? sender, RoutedEventArgs e)
     {
         if (Main is not { } main) return;
         if (main.Zoomed is not null) main.CloseZoomCommand.Execute(null);
-        else if (main.SelectedTab == 0 && main.Ideas.Detail is not null) main.Ideas.CloseDetailCommand.Execute(null);
-        else if (main.SelectedTab != 0) main.SelectedTab = 0;
+        else if (main.SelectedTab == Tabs.Ideas && main.Ideas.Detail is not null) main.Ideas.CloseDetailCommand.Execute(null);
+        else if (main.SelectedTab != Tabs.Market) main.SelectedTab = Tabs.Market;
         else return;
         e.Handled = true;
     }
@@ -59,6 +59,7 @@ public partial class MobileView : UserControl
         main.Discover.OpenCommand.Execute(null);
     }
 
+    private void OnAlertsTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.ShowIdeasCommand.Execute(null);
     private void OnSectorTapped(object? sender, TappedEventArgs e) => Main?.Market.OpenCommand.Execute((sender as Control)?.DataContext);
 
     private void OnZoomCandles(object? sender, TappedEventArgs e) => Main?.ZoomCommand.Execute(null);

@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         if (e.Source is Visual v && v.FindAncestorOfType<Button>(true) is null && v.FindAncestorOfType<DataGridRow>(true)?.DataContext is IdeaRow row)
             (DataContext as MainViewModel)?.Ideas.OpenCommand.Execute(row);
     }
+    private void OnAlertsTapped(object? sender, TappedEventArgs e) => (DataContext as MainViewModel)?.ShowIdeasCommand.Execute(null);
     private void OnSectorTapped(object? sender, TappedEventArgs e)
     {
         if ((e.Source as Visual)?.FindAncestorOfType<DataGridRow>(true)?.DataContext is MovesRow row) (DataContext as MainViewModel)?.Market.OpenCommand.Execute(row);

@@ -6,8 +6,12 @@ using TradingHelper.Core;
 namespace TradingHelper.App.ViewModels;
 
 /// <param name="Sector">Null si és un índex o una acció.</param>
-public sealed record MovesRow(string Name, string Symbol, Moves Moves, Sector? Sector = null)
+/// <param name="Line">Els preus dels últims sis mesos, per dibuixar la tendència.</param>
+public sealed record MovesRow(string Name, string Symbol, Moves Moves, Sector? Sector = null, IReadOnlyList<double>? Line = null)
 {
+    public const int LineSessions = 126;
+    /// <summary>Si el preu és per sobre o per sota de la mitjana de 200 sessions, amb lletres.</summary>
+    public string TrendText => Moves.Trend is { } t ? $"{(t >= 0 ? "Alcista" : "Baixista")} {Trend}" : "";
     public string Day => Format.Percent(Moves.Day);
     public string Week => Format.Percent(Moves.Week);
     public string Month => Format.Percent(Moves.Month);
@@ -62,7 +66,7 @@ public partial class MarketViewModel(IMarketData data, Action<Sector> openSector
                 var prices = await data.GetPricesAsync(fund);
                 saved.Add(prices.SavedAt);
                 if (last is null || prices.Bars[^1].Date > last) last = prices.Bars[^1].Date;
-                return new(name, fund, Moves.Of(prices.Bars), sector);
+                return new(name, fund, Moves.Of(prices.Bars), sector, [.. prices.Bars.TakeLast(MovesRow.LineSessions).Select(b => b.Adjusted)]);
             }
             catch (DataException e) { errors.Add(e.Message); return null; }
         }

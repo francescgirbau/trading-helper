@@ -43,6 +43,65 @@
     <TabControl SelectedIndex="{Binding SelectedTab}" Padding="24,12,24,8">
       <TabControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Background="{StaticResource Brand}"/></ItemsPanelTemplate></TabControl.ItemsPanel>
 
+      <TabItem Header="Mercat">
+        <ScrollViewer DataContext="{Binding Market}" x:DataType="vm:MarketViewModel">
+          <StackPanel Spacing="12" Margin="0,0,16,0">
+            <Border Classes="brand">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="Actualitza" Command="{Binding RefreshCommand}"/>
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="h1 onbrand" Text="Com va el mercat"/>
+                  <TextBlock Classes="onbrand" FontSize="16" TextWrapping="Wrap" Text="{Binding Summary}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Tapped="OnAlertsTapped" Cursor="Hand" DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Ideas}" x:DataType="vm:IdeasViewModel" Background="#E3EEFC" BorderBrush="#257DE0" BorderThickness="4,0,0,0" CornerRadius="4" Padding="12,8" IsVisible="{Binding Alerts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Alerts}"/>
+            </Border>
+            <TextBlock Classes="muted" Text="{Binding Message}"/>
+            <TextBlock Classes="h2" Text="Índexs"/>
+            <DataGrid ItemsSource="{Binding Markets}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Índex" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn Header="ETF" Binding="{Binding Symbol}" Width="100"/>
+                <v:ToneColumn Header="Sessió" Binding="{Binding Day}" SortMemberPath="DayValue" Width="112"/>
+                <v:ToneColumn Header="Setmana" Binding="{Binding Week}" SortMemberPath="WeekValue" Width="112"/>
+                <v:ToneColumn Header="Mes" Binding="{Binding Month}" SortMemberPath="MonthValue" Width="112"/>
+                <v:ToneColumn Header="Any" Binding="{Binding Year}" SortMemberPath="YearValue" Width="112"/>
+                <DataGridTemplateColumn Header="Últims 6 mesos" Width="150">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:MovesRow"><v:Sparkline Margin="8,3" Height="26" Values="{Binding Line}"/></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <v:ToneColumn Header="Tendència" Binding="{Binding TrendText}" SortMemberPath="TrendValue" Width="150"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <Button Content="Mira el mapa del mercat a Finviz" Click="OnOpenMap"/>
+            <StackPanel>
+              <TextBlock Classes="h2" Text="Sectors del S&amp;P 500"/>
+              <TextBlock Classes="muted" Text="Clica un sector per buscar-hi empreses a «Descobrir»."/>
+            </StackPanel>
+            <DataGrid ItemsSource="{Binding Sectors}" Tapped="OnSectorTapped" Cursor="Hand">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Sector" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn Header="ETF" Binding="{Binding Symbol}" Width="100"/>
+                <v:ToneColumn Header="Sessió" Binding="{Binding Day}" SortMemberPath="DayValue" Width="112"/>
+                <v:ToneColumn Header="Setmana" Binding="{Binding Week}" SortMemberPath="WeekValue" Width="112"/>
+                <v:ToneColumn Header="Mes" Binding="{Binding Month}" SortMemberPath="MonthValue" Width="112"/>
+                <v:ToneColumn Header="Any" Binding="{Binding Year}" SortMemberPath="YearValue" Width="112"/>
+                <DataGridTemplateColumn Header="Últims 6 mesos" Width="150">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:MovesRow"><v:Sparkline Margin="8,3" Height="26" Values="{Binding Line}"/></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <v:ToneColumn Header="Tendència" Binding="{Binding TrendText}" SortMemberPath="TrendValue" Width="150"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Classes="muted" Text="Cada nom és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. La gràfica petita són els últims 6 mesos. La tendència és alcista si el preu és per sobre de la seva mitjana de 200 sessions, i baixista si és per sota. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
       <TabItem Header="Idees">
         <Grid DataContext="{Binding Ideas}" x:DataType="vm:IdeasViewModel" ColumnDefinitions="300,20,*">
           <DockPanel>
@@ -330,52 +389,6 @@
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
-      </TabItem>
-
-      <TabItem Header="Mercat">
-        <ScrollViewer DataContext="{Binding Market}" x:DataType="vm:MarketViewModel">
-          <StackPanel Spacing="12" Margin="0,0,16,0">
-            <Border Classes="brand">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="Actualitza" Command="{Binding RefreshCommand}"/>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="h1 onbrand" Text="Com va el mercat"/>
-                  <TextBlock Classes="onbrand" FontSize="16" TextWrapping="Wrap" Text="{Binding Summary}"/>
-                </StackPanel>
-              </DockPanel>
-            </Border>
-            <TextBlock Classes="muted" Text="{Binding Message}"/>
-            <TextBlock Classes="h2" Text="Índexs"/>
-            <DataGrid ItemsSource="{Binding Markets}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Índex" Binding="{Binding Name}" Width="*"/>
-                <DataGridTextColumn Header="ETF" Binding="{Binding Symbol}" Width="100"/>
-                <v:ToneColumn Header="Última sessió" Binding="{Binding Day}" SortMemberPath="DayValue" Width="130"/>
-                <v:ToneColumn Header="Setmana" Binding="{Binding Week}" SortMemberPath="WeekValue" Width="130"/>
-                <v:ToneColumn Header="Mes" Binding="{Binding Month}" SortMemberPath="MonthValue" Width="130"/>
-                <v:ToneColumn Header="Any" Binding="{Binding Year}" SortMemberPath="YearValue" Width="130"/>
-                <v:ToneColumn Header="Tendència" Binding="{Binding Trend}" SortMemberPath="TrendValue" Width="130"/>
-              </DataGrid.Columns>
-            </DataGrid>
-            <Button Content="Mira el mapa del mercat a Finviz" Click="OnOpenMap"/>
-            <StackPanel>
-              <TextBlock Classes="h2" Text="Sectors del S&amp;P 500"/>
-              <TextBlock Classes="muted" Text="Clica un sector per buscar-hi empreses a «Descobrir»."/>
-            </StackPanel>
-            <DataGrid ItemsSource="{Binding Sectors}" Tapped="OnSectorTapped" Cursor="Hand">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Sector" Binding="{Binding Name}" Width="*"/>
-                <DataGridTextColumn Header="ETF" Binding="{Binding Symbol}" Width="100"/>
-                <v:ToneColumn Header="Última sessió" Binding="{Binding Day}" SortMemberPath="DayValue" Width="130"/>
-                <v:ToneColumn Header="Setmana" Binding="{Binding Week}" SortMemberPath="WeekValue" Width="130"/>
-                <v:ToneColumn Header="Mes" Binding="{Binding Month}" SortMemberPath="MonthValue" Width="130"/>
-                <v:ToneColumn Header="Any" Binding="{Binding Year}" SortMemberPath="YearValue" Width="130"/>
-                <v:ToneColumn Header="Tendència" Binding="{Binding Trend}" SortMemberPath="TrendValue" Width="130"/>
-              </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Classes="muted" Text="Cada línia és un ETF, un fons que cotitza i segueix un grup d'empreses. Els canvis inclouen dividends: la setmana són 5 sessions; el mes, 21, i l'any, 252. «Tendència» diu si el preu és per sobre o per sota de la seva mitjana de 200 sessions. Que un sector hagi anat bé no vol dir que hi continuï anant."/>
-          </StackPanel>
-        </ScrollViewer>
       </TabItem>
     </TabControl>
   </DockPanel>
